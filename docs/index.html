@@ -1,0 +1,1096 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TaskLogs" />
+  <title>TaskLogs - タスク時間計測</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273449;
+      --border: rgba(148, 163, 184, 0.25);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-glow: rgba(16, 185, 129, 0.35);
+      --danger: #dc2626;
+      --warn-bg: #78350f;
+      --warn-border: #f59e0b;
+      --warn-text: #fde68a;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+      overscroll-behavior: none;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .app {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      max-width: 520px;
+      width: 100%;
+      margin: 0 auto;
+      padding-top: var(--safe-top);
+      padding-bottom: calc(68px + var(--safe-bottom));
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px 6px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+
+    .brand-dot.active {
+      background: var(--accent);
+      box-shadow: 0 0 0 5px var(--accent-glow);
+      animation: pulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.12); opacity: 0.8; }
+    }
+
+    .sync-badge {
+      border: 1px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .sync-badge.ok {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Views */
+    .view {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      gap: 12px;
+      padding: 8px 16px 20px;
+      overflow-y: auto;
+    }
+
+    .view.active { display: flex; }
+
+    /* Timer Card */
+    .timer-card {
+      background: linear-gradient(145deg, #1e293b 0%, #152033 100%);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 18px 16px;
+      text-align: center;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    .timer-card.running {
+      border-color: rgba(16, 185, 129, 0.85);
+      box-shadow: 0 10px 30px rgba(16, 185, 129, 0.18);
+    }
+
+    .current-task-name {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+      min-height: 24px;
+    }
+
+    .timer-card.running .current-task-name {
+      color: #6ee7b7;
+    }
+
+    .elapsed {
+      font-size: 52px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 1px;
+      line-height: 1.1;
+      margin: 2px 0 8px;
+    }
+
+    .today-total {
+      font-size: 13px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .today-total strong {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    /* Task Buttons Grid */
+    .task-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .task-btn {
+      min-height: 62px;
+      border-radius: 16px;
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      line-height: 1.25;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .task-btn:active {
+      transform: scale(0.96);
+    }
+
+    .task-btn.span-2 {
+      grid-column: 1 / -1;
+    }
+
+    .task-btn.active {
+      background: linear-gradient(135deg, #059669, #10b981) !important;
+      border: 3px solid #a7f3d0 !important;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.32), 0 8px 20px rgba(16, 185, 129, 0.35);
+    }
+
+    /* Memo input */
+    .memo-input {
+      width: 100%;
+      background: #0b1220;
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 14px;
+      font-size: 16px;
+      outline: none;
+    }
+
+    .memo-input:focus {
+      border-color: var(--accent);
+    }
+
+    /* Stop Button */
+    .stop-btn {
+      width: 100%;
+      min-height: 54px;
+      border-radius: 16px;
+      border: 1.5px solid rgba(252, 165, 165, 0.75);
+      background: linear-gradient(135deg, #b91c1c, #dc2626);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(220, 38, 38, 0.28);
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+
+    .stop-btn:active { transform: scale(0.98); }
+    .stop-btn:disabled {
+      background: #1e293b;
+      border-color: rgba(148, 163, 184, 0.2);
+      color: #64748b;
+      box-shadow: none;
+      cursor: default;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(82px + var(--safe-bottom));
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.96);
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 99;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      max-width: 90vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show { opacity: 1; }
+
+    /* Cards in History & Settings */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin: 0 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      font-size: 14px;
+    }
+
+    .summary-row:last-child { border-bottom: none; }
+
+    .log-item {
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      font-size: 13px;
+    }
+
+    .log-item:last-child { border-bottom: none; }
+
+    .log-top {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .log-sub {
+      color: var(--muted);
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tag {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .tag.sent { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+    .tag.pending { background: rgba(245, 158, 11, 0.22); color: #fde68a; }
+
+    /* Form Controls */
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+
+    .field input, .field textarea {
+      width: 100%;
+      background: #0b1220;
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 15px;
+      outline: none;
+      font-family: inherit;
+    }
+
+    .field textarea {
+      min-height: 150px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .field input:focus, .field textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      flex: 1;
+      min-height: 46px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 10px 12px;
+    }
+
+    .btn.primary {
+      background: #059669;
+      border-color: #34d399;
+      color: #fff;
+    }
+
+    .btn.danger {
+      background: rgba(185, 28, 28, 0.28);
+      border-color: rgba(248, 113, 113, 0.5);
+      color: #fecaca;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+      margin-top: 6px;
+    }
+
+    /* Bottom Navigation */
+    .tabbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: calc(64px + var(--safe-bottom));
+      padding-bottom: var(--safe-bottom);
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: center;
+      z-index: 50;
+    }
+
+    .tabbar-inner {
+      display: flex;
+      width: 100%;
+      max-width: 520px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .tab-btn .icon { font-size: 20px; line-height: 1; }
+    .tab-btn.active { color: #6ee7b7; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span id="brandDot" class="brand-dot"></span>
+        <span>TaskLogs</span>
+      </div>
+      <button id="syncBadge" class="sync-badge hidden" type="button"></button>
+    </header>
+
+    <!-- 計測タブ -->
+    <main id="viewTimer" class="view active">
+      <section id="timerCard" class="timer-card">
+        <div id="currentTaskName" class="current-task-name">計測停止中</div>
+        <div id="elapsedTime" class="elapsed">00:00</div>
+        <div class="today-total">本日合計：<strong id="todayTotal">00:00:00</strong></div>
+      </section>
+
+      <section id="taskGrid" class="task-grid" aria-label="タスク選択"></section>
+
+      <input
+        id="memoInput"
+        class="memo-input"
+        type="text"
+        placeholder="案件名／メモ（任意）"
+        enterkeyhint="done"
+        autocomplete="off"
+      />
+
+      <button id="stopBtn" class="stop-btn" type="button" disabled>■ 停止（休憩）</button>
+    </main>
+
+    <!-- 履歴タブ -->
+    <main id="viewHistory" class="view">
+      <section class="card">
+        <div class="card-title">
+          <span>本日のタスク別合計</span>
+          <span id="historyTodayTotal">00:00:00</span>
+        </div>
+        <div id="todaySummaryList"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">
+          <span>計測履歴（直近50件）</span>
+          <button id="exportCsvBtn" class="btn" style="flex:0; min-height:34px; padding:4px 10px; font-size:12px;" type="button">CSV保存</button>
+        </div>
+        <div id="historyList"></div>
+      </section>
+    </main>
+
+    <!-- 設定タブ -->
+    <main id="viewSettings" class="view">
+      <section class="card">
+        <div class="field">
+          <label for="gasUrlInput">GAS WebアプリURL</label>
+          <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
+        </div>
+        <div class="btn-row" style="margin-bottom:12px;">
+          <button id="testConnBtn" class="btn" type="button">接続テスト</button>
+          <button id="manualSyncBtn" class="btn" type="button">未送信を再送</button>
+        </div>
+        <div id="connStatus" class="hint" style="margin-top:-4px; margin-bottom:12px;"></div>
+
+        <div class="field">
+          <label for="userNameInput">担当者名</label>
+          <input id="userNameInput" type="text" placeholder="例: 山田 太郎" />
+        </div>
+
+        <div class="field">
+          <label for="tasksInput">タスク区分一覧（1行に1項目）</label>
+          <textarea id="tasksInput"></textarea>
+        </div>
+
+        <button id="saveSettingsBtn" class="btn primary" style="width:100%;" type="button">設定を保存</button>
+        <p class="hint">
+          iPhoneはSafariの「共有 → ホーム画面に追加」、AndroidはChromeの「メニュー → アプリをインストール」でスマホアプリとして使えます。
+        </p>
+      </section>
+
+      <section class="card">
+        <div class="card-title"><span>データ管理</span></div>
+        <button id="clearHistoryBtn" class="btn danger" style="width:100%;" type="button">この端末の履歴をすべて削除</button>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <nav class="tabbar" aria-label="ナビゲーション">
+    <div class="tabbar-inner">
+      <button class="tab-btn active" data-tab="viewTimer" type="button">
+        <span class="icon">⏱</span>
+        <span>計測</span>
+      </button>
+      <button class="tab-btn" data-tab="viewHistory" type="button">
+        <span class="icon">📊</span>
+        <span>履歴</span>
+      </button>
+      <button class="tab-btn" data-tab="viewSettings" type="button">
+        <span class="icon">⚙</span>
+        <span>設定</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const KEYS = {
+        config: "tasklogs_config_v1",
+        active: "tasklogs_active_v1",
+        history: "tasklogs_history_v1",
+        pending: "tasklogs_pending_v1",
+      };
+
+      const DEFAULT_CONFIG = {
+        gas_url: "",
+        user_name: "担当者名",
+        tasks: [
+          "営業・提案",
+          "設計・図面",
+          "積算・見積",
+          "事務・手配",
+          "現場・施工",
+          "社内・会議",
+          "その他",
+        ],
+        min_log_seconds: 1,
+      };
+
+      const TASK_COLORS = [
+        "linear-gradient(135deg, #1d4ed8, #2563eb)", // ブルー
+        "linear-gradient(135deg, #6d28d9, #7c3aed)", // バイオレット
+        "linear-gradient(135deg, #c2410c, #ea580c)", // オレンジ
+        "linear-gradient(135deg, #0f766e, #0d9488)", // ティール
+        "linear-gradient(135deg, #be123c, #e11d48)", // ローズ
+        "linear-gradient(135deg, #86198f, #a21caf)", // マゼンタ
+        "linear-gradient(135deg, #334155, #475569)", // スレート
+      ];
+
+      // Storage helpers
+      function loadJson(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return fallback;
+          return JSON.parse(raw);
+        } catch {
+          return fallback;
+        }
+      }
+
+      function saveJson(key, value) {
+        localStorage.setItem(key, JSON.stringify(value));
+      }
+
+      // Date helpers
+      function pad2(n) {
+        return String(n).padStart(2, "0");
+      }
+
+      function fmtDate(d) {
+        return `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`;
+      }
+
+      function fmtTime(d) {
+        return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+      }
+
+      function fmtDateTime(d) {
+        return `${fmtDate(d)} ${fmtTime(d)}`;
+      }
+
+      function fmtElapsed(sec, alwaysHMS = false) {
+        sec = Math.max(0, Math.floor(sec));
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        if (alwaysHMS || h > 0) {
+          return `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
+        }
+        return `${pad2(m)}:${pad2(s)}`;
+      }
+
+      function genId() {
+        if (window.crypto && crypto.randomUUID) {
+          return crypto.randomUUID().replace(/-/g, "");
+        }
+        return `${Date.now()}_${Math.random().toString(16).slice(2)}`;
+      }
+
+      // State
+      let config = { ...DEFAULT_CONFIG, ...loadJson(KEYS.config, {}) };
+      if (!Array.isArray(config.tasks) || config.tasks.length === 0) {
+        config.tasks = [...DEFAULT_CONFIG.tasks];
+      }
+      let activeSession = loadJson(KEYS.active, null); // { task, startMs, memo }
+      let history = loadJson(KEYS.history, []);
+      let pending = loadJson(KEYS.pending, []);
+      let isSyncing = false;
+      let toastTimer = null;
+
+      // DOM refs
+      const brandDot = document.getElementById("brandDot");
+      const syncBadge = document.getElementById("syncBadge");
+      const timerCard = document.getElementById("timerCard");
+      const currentTaskName = document.getElementById("currentTaskName");
+      const elapsedTime = document.getElementById("elapsedTime");
+      const todayTotal = document.getElementById("todayTotal");
+      const taskGrid = document.getElementById("taskGrid");
+      const memoInput = document.getElementById("memoInput");
+      const stopBtn = document.getElementById("stopBtn");
+      const todaySummaryList = document.getElementById("todaySummaryList");
+      const historyTodayTotal = document.getElementById("historyTodayTotal");
+      const historyList = document.getElementById("historyList");
+      const exportCsvBtn = document.getElementById("exportCsvBtn");
+      const gasUrlInput = document.getElementById("gasUrlInput");
+      const userNameInput = document.getElementById("userNameInput");
+      const tasksInput = document.getElementById("tasksInput");
+      const testConnBtn = document.getElementById("testConnBtn");
+      const manualSyncBtn = document.getElementById("manualSyncBtn");
+      const connStatus = document.getElementById("connStatus");
+      const saveSettingsBtn = document.getElementById("saveSettingsBtn");
+      const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+      const toastEl = document.getElementById("toast");
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+      }
+
+      function vibrate() {
+        if (navigator.vibrate) navigator.vibrate(18);
+      }
+
+      function getTodayTotalSeconds() {
+        const today = fmtDate(new Date());
+        let sum = 0;
+        for (const r of history) {
+          if (r.date === today) {
+            sum += Number(r.duration_seconds || 0);
+          }
+        }
+        if (activeSession) {
+          sum += Math.max(0, Math.floor((Date.now() - activeSession.startMs) / 1000));
+        }
+        return sum;
+      }
+
+      function finalizeActive(memoOverride) {
+        if (!activeSession) return null;
+        const startDt = new Date(activeSession.startMs);
+        const endDt = new Date();
+        const finalMemo = (memoOverride !== undefined ? memoOverride : activeSession.memo || "").trim();
+        const taskName = activeSession.task;
+
+        activeSession = null;
+        saveJson(KEYS.active, null);
+
+        const durSecDouble = Math.max(0, (endDt.getTime() - startDt.getTime()) / 1000);
+        if (durSecDouble < (Number(config.min_log_seconds) || 1)) {
+          return null;
+        }
+
+        const record = {
+          client_id: genId(),
+          date: fmtDate(startDt),
+          user: (config.user_name || "").trim(),
+          task: taskName,
+          memo: finalMemo,
+          start_time: fmtTime(startDt),
+          end_time: fmtTime(endDt),
+          duration_seconds: Math.round(durSecDouble),
+          duration_minutes: Math.round((durSecDouble / 60) * 100) / 100,
+          saved_at: fmtDateTime(endDt),
+        };
+
+        history.unshift(record);
+        if (history.length > 500) history = history.slice(0, 500);
+        pending.push(record);
+        saveJson(KEYS.history, history);
+        saveJson(KEYS.pending, pending);
+        return record;
+      }
+
+      function startOrSwitch(taskName) {
+        vibrate();
+        const memo = memoInput.value.trim();
+
+        if (activeSession && activeSession.task === taskName) {
+          activeSession.memo = memo;
+          saveJson(KEYS.active, activeSession);
+          showToast(`「${taskName}」を継続中`);
+          return;
+        }
+
+        const finished = finalizeActive(memo);
+        activeSession = {
+          task: taskName,
+          startMs: Date.now(),
+          memo,
+        };
+        saveJson(KEYS.active, activeSession);
+        renderAll();
+
+        if (finished) {
+          showToast(`切替: ${finished.task} を記録 → ${taskName}`);
+          syncPending();
+        } else {
+          showToast(`開始: ${taskName}`);
+        }
+      }
+
+      function stopCurrent() {
+        if (!activeSession) return;
+        vibrate();
+        const finished = finalizeActive(memoInput.value.trim());
+        renderAll();
+        if (finished) {
+          showToast(`記録: ${finished.task}（${finished.duration_minutes}分）`);
+          syncPending();
+        } else {
+          showToast("停止しました");
+        }
+      }
+
+      async function syncPending(showMessage = false) {
+        if (isSyncing) return;
+        if (pending.length === 0) {
+          updateSyncBadge();
+          if (showMessage) showToast("未送信データはありません");
+          return;
+        }
+        const gasUrl = (config.gas_url || "").trim();
+        if (!gasUrl) {
+          updateSyncBadge();
+          if (showMessage) showToast("設定でGAS URLを入力してください");
+          return;
+        }
+
+        isSyncing = true;
+        updateSyncBadge();
+
+        const batch = [...pending];
+        const sentIds = new Set(batch.map((r) => r.client_id));
+
+        try {
+          // CORSプリフライト回避のため text/plain でJSONを送信（GAS doPost でそのままパース可能）
+          const res = await fetch(gasUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ records: batch }),
+            redirect: "follow",
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (data.status !== "ok") throw new Error(data.message || "GASエラー");
+
+          const accepted = Array.isArray(data.accepted_ids) && data.accepted_ids.length > 0
+            ? new Set(data.accepted_ids.map(String))
+            : sentIds;
+
+          pending = pending.filter((r) => !accepted.has(String(r.client_id)));
+          saveJson(KEYS.pending, pending);
+          if (showMessage) showToast(`送信完了（${batch.length}件）`);
+        } catch (err) {
+          if (showMessage) showToast(`送信失敗: オフライン保持中`);
+        } finally {
+          isSyncing = false;
+          renderHistory();
+          updateSyncBadge();
+        }
+      }
+
+      function updateSyncBadge() {
+        if (isSyncing) {
+          syncBadge.textContent = "送信中…";
+          syncBadge.className = "sync-badge ok";
+          syncBadge.classList.remove("hidden");
+          return;
+        }
+        if (pending.length > 0) {
+          syncBadge.textContent = `未送信 ${pending.length}件`;
+          syncBadge.className = "sync-badge";
+          syncBadge.classList.remove("hidden");
+        } else if ((config.gas_url || "").trim()) {
+          syncBadge.textContent = "同期済";
+          syncBadge.className = "sync-badge ok";
+          syncBadge.classList.remove("hidden");
+        } else {
+          syncBadge.classList.add("hidden");
+        }
+      }
+
+      function renderTaskButtons() {
+        taskGrid.innerHTML = "";
+        config.tasks.forEach((task, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "task-btn";
+          if (idx === config.tasks.length - 1 && config.tasks.length % 2 === 1) {
+            btn.classList.add("span-2");
+          }
+          btn.style.background = TASK_COLORS[idx % TASK_COLORS.length];
+          btn.textContent = task;
+          if (activeSession && activeSession.task === task) {
+            btn.classList.add("active");
+          }
+          btn.addEventListener("click", () => startOrSwitch(task));
+          taskGrid.appendChild(btn);
+        });
+      }
+
+      function renderTimer() {
+        const running = Boolean(activeSession);
+        brandDot.classList.toggle("active", running);
+        timerCard.classList.toggle("running", running);
+        stopBtn.disabled = !running;
+
+        if (running) {
+          const sec = Math.max(0, Math.floor((Date.now() - activeSession.startMs) / 1000));
+          currentTaskName.textContent = activeSession.task;
+          elapsedTime.textContent = fmtElapsed(sec, false);
+        } else {
+          currentTaskName.textContent = "計測停止中";
+          elapsedTime.textContent = "00:00";
+        }
+
+        const totalText = fmtElapsed(getTodayTotalSeconds(), true);
+        todayTotal.textContent = totalText;
+        historyTodayTotal.textContent = totalText;
+      }
+
+      function renderHistory() {
+        const today = fmtDate(new Date());
+        const byTask = new Map();
+        for (const r of history) {
+          if (r.date === today) {
+            byTask.set(r.task, (byTask.get(r.task) || 0) + Number(r.duration_seconds || 0));
+          }
+        }
+
+        if (byTask.size === 0) {
+          todaySummaryList.innerHTML = '<div class="hint">本日の記録はまだありません。</div>';
+        } else {
+          const entries = [...byTask.entries()].sort((a, b) => b[1] - a[1]);
+          todaySummaryList.innerHTML = entries
+            .map(
+              ([task, sec]) =>
+                `<div class="summary-row"><span>${escapeHtml(task)}</span><strong>${fmtElapsed(sec, true)}</strong></div>`
+            )
+            .join("");
+        }
+
+        const pendingIds = new Set(pending.map((r) => r.client_id));
+        const recent = history.slice(0, 50);
+        if (recent.length === 0) {
+          historyList.innerHTML = '<div class="hint">履歴はまだありません。</div>';
+        } else {
+          historyList.innerHTML = recent
+            .map((r) => {
+              const isPend = pendingIds.has(r.client_id);
+              const memoPart = r.memo ? `・${escapeHtml(r.memo)}` : "";
+              return `
+                <div class="log-item">
+                  <div class="log-top">
+                    <span>${escapeHtml(r.task)}${memoPart}</span>
+                    <span>${Number(r.duration_minutes || 0).toFixed(2)}分</span>
+                  </div>
+                  <div class="log-sub">
+                    <span>${escapeHtml(r.date)} ${escapeHtml(r.start_time)}–${escapeHtml(r.end_time)}</span>
+                    <span class="tag ${isPend ? "pending" : "sent"}">${isPend ? "未送信" : "送信済"}</span>
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function renderAll() {
+        renderTaskButtons();
+        renderTimer();
+        renderHistory();
+        updateSyncBadge();
+      }
+
+      function populateSettings() {
+        gasUrlInput.value = config.gas_url || "";
+        userNameInput.value = config.user_name || "";
+        tasksInput.value = config.tasks.join("\n");
+      }
+
+      function exportCSV() {
+        if (history.length === 0) {
+          showToast("出力する履歴がありません");
+          return;
+        }
+        const headers = ["日付", "担当者", "タスク区分", "案件名・メモ", "開始時刻", "終了時刻", "作業時間（分）", "送信日時"];
+        const esc = (v) => {
+          const s = String(v ?? "");
+          return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        };
+        const rows = [
+          headers.join(","),
+          ...history.map((r) =>
+            [r.date, r.user, r.task, r.memo, r.start_time, r.end_time, r.duration_minutes, r.saved_at].map(esc).join(",")
+          ),
+        ];
+        const blob = new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `TaskLogs_${fmtDate(new Date()).replace(/\//g, "")}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      // Events
+      stopBtn.addEventListener("click", stopCurrent);
+      syncBadge.addEventListener("click", () => syncPending(true));
+      exportCsvBtn.addEventListener("click", exportCSV);
+      manualSyncBtn.addEventListener("click", () => syncPending(true));
+
+      memoInput.addEventListener("input", () => {
+        if (activeSession) {
+          activeSession.memo = memoInput.value;
+          saveJson(KEYS.active, activeSession);
+        }
+      });
+
+      memoInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") memoInput.blur();
+      });
+
+      saveSettingsBtn.addEventListener("click", () => {
+        const tasks = tasksInput.value
+          .split(/\r?\n/)
+          .map((t) => t.trim())
+          .filter(Boolean);
+        if (tasks.length === 0) {
+          showToast("タスク区分を1つ以上入力してください");
+          return;
+        }
+        config.gas_url = gasUrlInput.value.trim();
+        config.user_name = userNameInput.value.trim();
+        config.tasks = tasks;
+        saveJson(KEYS.config, config);
+        renderAll();
+        showToast("設定を保存しました");
+        if (pending.length > 0 && config.gas_url) {
+          syncPending(true);
+        }
+      });
+
+      testConnBtn.addEventListener("click", async () => {
+        const url = gasUrlInput.value.trim();
+        if (!url) {
+          connStatus.textContent = "URLを入力してからテストしてください。";
+          return;
+        }
+        connStatus.textContent = "接続確認中...";
+        try {
+          const res = await fetch(url, { method: "GET", redirect: "follow" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (data.status === "ok") {
+            connStatus.textContent = "接続成功：GAS Webアプリは正常に応答しています。";
+            connStatus.style.color = "#6ee7b7";
+          } else {
+            connStatus.textContent = "想定外の応答です。デプロイ設定を確認してください。";
+            connStatus.style.color = "#fde68a";
+          }
+        } catch (err) {
+          connStatus.textContent = "接続エラー：URLとデプロイ権限（全員）を確認してください。";
+          connStatus.style.color = "#fca5a5";
+        }
+      });
+
+      clearHistoryBtn.addEventListener("click", () => {
+        if (!confirm("この端末に保存された履歴と未送信キューをすべて削除しますか？")) return;
+        history = [];
+        pending = [];
+        saveJson(KEYS.history, history);
+        saveJson(KEYS.pending, pending);
+        renderAll();
+        showToast("履歴を削除しました");
+      });
+
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const targetId = btn.dataset.tab;
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+          document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === targetId));
+          if (targetId === "viewHistory") renderHistory();
+          if (targetId === "viewSettings") populateSettings();
+        });
+      });
+
+      // Online auto retry
+      window.addEventListener("online", () => {
+        if (pending.length > 0 && config.gas_url) syncPending(false);
+      });
+
+      // Restore memo if active
+      if (activeSession && activeSession.memo) {
+        memoInput.value = activeSession.memo;
+      }
+
+      // Service Worker
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("sw.js").catch(() => {});
+        });
+      }
+
+      // Init
+      populateSettings();
+      renderAll();
+      setInterval(renderTimer, 1000);
+      if (pending.length > 0 && config.gas_url) {
+        setTimeout(() => syncPending(false), 1200);
+      }
+    })();
+  </script>
+</body>
+</html>

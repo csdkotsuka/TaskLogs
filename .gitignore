@@ -1,0 +1,12 @@
+# macOS / OS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local runtime logs (contains personal task history)
+logs_history.csv
+pending_queue.json

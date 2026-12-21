@@ -1,0 +1,1806 @@
+import AppKit
+import Foundation
+
+// MARK: - Models & Constants
+
+private let appDisplayName = "TaskLogs"
+private let compactSize = NSSize(width: 176, height: 42)
+private let expandedWidth: CGFloat = 344
+private let taskButtonHeight: CGFloat = 42
+private let taskButtonSpacing: CGFloat = 8
+private let stopButtonHeight: CGFloat = 38
+
+private struct TaskPalette {
+    let base: NSColor
+    let hover: NSColor
+    let border: NSColor
+}
+
+private let taskPalettes: [TaskPalette] = [
+    // ブルー（営業・提案）
+    TaskPalette(
+        base: NSColor(calibratedRed: 0.14, green: 0.38, blue: 0.80, alpha: 0.92),
+        hover: NSColor(calibratedRed: 0.20, green: 0.48, blue: 0.92, alpha: 1.0),
+        border: NSColor(calibratedRed: 0.42, green: 0.68, blue: 1.0, alpha: 0.9)
+    ),
+    // バイオレット（設計・図面）
+    TaskPalette(
+        base: NSColor(calibratedRed: 0.42, green: 0.28, blue: 0.78, alpha: 0.92),
+        hover: NSColor(calibratedRed: 0.52, green: 0.36, blue: 0.90, alpha: 1.0),
+        border: NSColor(calibratedRed: 0.70, green: 0.58, blue: 1.0, alpha: 0.9)
+    ),
+    // オレンジ（積算・見積）
+    TaskPalette(
+        base: NSColor(calibratedRed: 0.82, green: 0.42, blue: 0.08, alpha: 0.92),
+        hover: NSColor(calibratedRed: 0.94, green: 0.52, blue: 0.12, alpha: 1.0),
+        border: NSColor(calibratedRed: 1.0, green: 0.72, blue: 0.36, alpha: 0.9)
+    ),
+    // ティール（事務・手配）
+    TaskPalette(
+        base: NSColor(calibratedRed: 0.05, green: 0.52, blue: 0.58, alpha: 0.92),
+        hover: NSColor(calibratedRed: 0.08, green: 0.64, blue: 0.72, alpha: 1.0),
+        border: NSColor(calibratedRed: 0.35, green: 0.85, blue: 0.90, alpha: 0.9)
+    ),
+    // ローズ（現場・施工）
+    TaskPalette(
+        base: NSColor(calibratedRed: 0.74, green: 0.22, blue: 0.32, alpha: 0.92),
+        hover: NSColor(calibratedRed: 0.86, green: 0.28, blue: 0.40, alpha: 1.0),
+        border: NSColor(calibratedRed: 1.0, green: 0.52, blue: 0.60, alpha: 0.9)
+    ),
+    // ターコイズ（社内・会議）
+    TaskPalette(
+        base: NSColor(calibratedRed: 0.58, green: 0.24, blue: 0.62, alpha: 0.92),
+        hover: NSColor(calibratedRed: 0.70, green: 0.32, blue: 0.76, alpha: 1.0),
+        border: NSColor(calibratedRed: 0.86, green: 0.56, blue: 0.92, alpha: 0.9)
+    ),
+    // スレートブルー（その他）
+    TaskPalette(
+        base: NSColor(calibratedRed: 0.26, green: 0.36, blue: 0.48, alpha: 0.94),
+        hover: NSColor(calibratedRed: 0.34, green: 0.46, blue: 0.60, alpha: 1.0),
+        border: NSColor(calibratedRed: 0.58, green: 0.70, blue: 0.84, alpha: 0.9)
+    ),
+]
+private let csvHeaders = [
+    "client_id", "date", "user", "task", "memo",
+    "start_time", "end_time", "duration_seconds", "duration_minutes", "saved_at",
+]
+
+struct TaskConfig: Codable {
+    var gasUrl: String
+    var userName: String
+    var tasks: [String]
+    var collapseDelayMs: Int
+    var posX: Double?
+    var posY: Double?
+    var minLogSeconds: Int
+    var showMenuBarTimer: Bool
+    var showFloatingWidget: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case gasUrl = "gas_url"
+        case userName = "user_name"
+        case tasks
+        case collapseDelayMs = "collapse_delay_ms"
+        case posX = "pos_x"
+        case posY = "pos_y"
+        case minLogSeconds = "min_log_seconds"
+        case showMenuBarTimer = "show_menu_bar_timer"
+        case showFloatingWidget = "show_floating_widget"
+    }
+
+    static let defaultValue = TaskConfig(
+        gasUrl: "",
+        userName: "担当者名",
+        tasks: [
+            "営業・提案",
+            "設計・図面",
+            "積算・見積",
+            "事務・手配",
+            "現場・施工",
+            "社内・会議",
+            "その他",
+        ],
+        collapseDelayMs: 500,
+        posX: nil,
+        posY: nil,
+        minLogSeconds: 1,
+        showMenuBarTimer: true,
+        showFloatingWidget: true
+    )
+}
+
+struct TaskRecord: Codable, Sendable {
+    let clientId: String
+    let date: String
+    let user: String
+    let task: String
+    let memo: String
+    let startTime: String
+    let endTime: String
+    let durationSeconds: Int
+    let durationMinutes: Double
+    let savedAt: String
+
+    enum CodingKeys: String, CodingKey {
+        case clientId = "client_id"
+        case date
+        case user
+        case task
+        case memo
+        case startTime = "start_time"
+        case endTime = "end_time"
+        case durationSeconds = "duration_seconds"
+        case durationMinutes = "duration_minutes"
+        case savedAt = "saved_at"
+    }
+}
+
+struct GasPostPayload: Codable, Sendable {
+    let records: [TaskRecord]
+}
+
+struct GasResponse: Decodable {
+    let status: String?
+    let message: String?
+    let savedCount: Int?
+    let acceptedIds: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case status
+        case message
+        case savedCount = "saved_count"
+        case acceptedIds = "accepted_ids"
+    }
+}
+
+// MARK: - Helpers
+
+private func formatElapsed(_ seconds: Int, alwaysHMS: Bool = false) -> String {
+    let sec = max(0, seconds)
+    let h = sec / 3600
+    let m = (sec % 3600) / 60
+    let s = sec % 60
+    if alwaysHMS || h > 0 {
+        return String(format: "%02d:%02d:%02d", h, m, s)
+    }
+    return String(format: "%02d:%02d", m, s)
+}
+
+private func elideText(_ text: String, maxChars: Int) -> String {
+    if text.count <= maxChars { return text }
+    return String(text.prefix(maxChars - 1)) + "…"
+}
+
+private func csvEscape(_ value: String) -> String {
+    if value.contains(",") || value.contains("\"") || value.contains("\n") {
+        return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+    }
+    return value
+}
+
+private func parseCSVLine(_ line: String) -> [String] {
+    var fields: [String] = []
+    var current = ""
+    var inQuotes = false
+    var iterator = line.makeIterator()
+    while let ch = iterator.next() {
+        if inQuotes {
+            if ch == "\"" {
+                // Simple quote handling sufficient for our generated CSV
+                if let next = iterator.next() {
+                    if next == "\"" {
+                        current.append("\"")
+                    } else if next == "," {
+                        inQuotes = false
+                        fields.append(current)
+                        current = ""
+                    } else {
+                        inQuotes = false
+                        current.append(next)
+                    }
+                } else {
+                    inQuotes = false
+                }
+            } else {
+                current.append(ch)
+            }
+        } else {
+            if ch == "," {
+                fields.append(current)
+                current = ""
+            } else if ch == "\"" {
+                inQuotes = true
+            } else {
+                current.append(ch)
+            }
+        }
+    }
+    fields.append(current)
+    return fields
+}
+
+private func makeDateFormatter(_ format: String) -> DateFormatter {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.timeZone = TimeZone.current
+    f.dateFormat = format
+    return f
+}
+
+private let dateFmt = makeDateFormatter("yyyy/MM/dd")
+private let timeFmt = makeDateFormatter("HH:mm:ss")
+private let dateTimeFmt = makeDateFormatter("yyyy/MM/dd HH:mm:ss")
+
+// MARK: - Storage & Session Manager
+
+@MainActor
+final class TaskStore {
+    let dataDir: URL
+    let configURL: URL
+    let queueURL: URL
+    let historyURL: URL
+
+    var config: TaskConfig
+    var currentTask: String?
+    var currentStart: Date?
+    var currentMemo: String = ""
+
+    private var todayStr: String
+    private var todayCompletedSeconds: Int = 0
+    private var isSyncing = false
+
+    var onStateChanged: (() -> Void)?
+    var onSyncStatusChanged: ((Bool, String, Int) -> Void)?
+
+    var isRunning: Bool {
+        currentTask != nil && currentStart != nil
+    }
+
+    init() {
+        self.dataDir = TaskStore.resolveDataDirectory()
+        self.configURL = dataDir.appendingPathComponent("config.json")
+        self.queueURL = dataDir.appendingPathComponent("pending_queue.json")
+        self.historyURL = dataDir.appendingPathComponent("logs_history.csv")
+
+        try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+
+        self.config = TaskStore.loadConfig(from: configURL)
+        self.todayStr = dateFmt.string(from: Date())
+        self.todayCompletedSeconds = loadTodaySecondsFromCSV(today: todayStr)
+    }
+
+    private static func resolveDataDirectory() -> URL {
+        let fm = FileManager.default
+        // .../TaskLogs/mac/TaskLogs.app -> 2階層上の開発フォルダを優先使用
+        let macDir = Bundle.main.bundleURL.deletingLastPathComponent()
+        let projectDir = macDir.deletingLastPathComponent()
+        let swiftSource = macDir.appendingPathComponent("TaskLogs.swift")
+        let pythonSource = projectDir.appendingPathComponent("tasklogs.py")
+        if (fm.fileExists(atPath: swiftSource.path) || fm.fileExists(atPath: pythonSource.path)),
+           fm.isWritableFile(atPath: projectDir.path) {
+            return projectDir
+        }
+        let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        return appSupport.appendingPathComponent("TaskLogs", isDirectory: true)
+    }
+
+    private static func loadConfig(from url: URL) -> TaskConfig {
+        guard let data = try? Data(contentsOf: url),
+              let decoded = try? JSONDecoder().decode(TaskConfig.self, from: data)
+        else {
+            let def = TaskConfig.defaultValue
+            if let encoded = try? JSONEncoder.pretty.encode(def) {
+                try? encoded.write(to: url, options: .atomic)
+            }
+            return def
+        }
+        var cfg = decoded
+        cfg.tasks = cfg.tasks.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        if cfg.tasks.isEmpty {
+            cfg.tasks = TaskConfig.defaultValue.tasks
+        }
+        cfg.collapseDelayMs = max(100, min(5000, cfg.collapseDelayMs))
+        cfg.minLogSeconds = max(0, cfg.minLogSeconds)
+        return cfg
+    }
+
+    func saveConfig() {
+        if let data = try? JSONEncoder.pretty.encode(config) {
+            try? data.write(to: configURL, options: .atomic)
+        }
+    }
+
+    private func refreshDayIfNeeded(now: Date) {
+        let str = dateFmt.string(from: now)
+        if str != todayStr {
+            todayStr = str
+            todayCompletedSeconds = loadTodaySecondsFromCSV(today: str)
+        }
+    }
+
+    func currentElapsedSeconds(now: Date = Date()) -> Int {
+        guard let start = currentStart else { return 0 }
+        return max(0, Int(now.timeIntervalSince(start)))
+    }
+
+    func todayTotalSeconds(now: Date = Date()) -> Int {
+        refreshDayIfNeeded(now: now)
+        return todayCompletedSeconds + currentElapsedSeconds(now: now)
+    }
+
+    func startOrSwitch(taskName: String, memo: String) {
+        let trimmedTask = taskName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedTask.isEmpty else { return }
+
+        let now = Date()
+        refreshDayIfNeeded(now: now)
+
+        if currentTask == trimmedTask && currentStart != nil {
+            currentMemo = memo.trimmingCharacters(in: .whitespacesAndNewlines)
+            onStateChanged?()
+            return
+        }
+
+        let finished = isRunning ? finalizeCurrent(endDate: now, memoOverride: memo) : nil
+        currentTask = trimmedTask
+        currentStart = now
+        currentMemo = memo.trimmingCharacters(in: .whitespacesAndNewlines)
+        onStateChanged?()
+
+        if finished != nil {
+            syncAsync()
+        }
+    }
+
+    func stop(memo: String? = nil, syncAfter: Bool = true) {
+        guard isRunning else { return }
+        let now = Date()
+        refreshDayIfNeeded(now: now)
+        let finished = finalizeCurrent(endDate: now, memoOverride: memo)
+        onStateChanged?()
+
+        if syncAfter && finished != nil {
+            syncAsync()
+        }
+    }
+
+    private func finalizeCurrent(endDate: Date, memoOverride: String?) -> TaskRecord? {
+        guard let task = currentTask, let start = currentStart else { return nil }
+        let finalMemo = (memoOverride ?? currentMemo).trimmingCharacters(in: .whitespacesAndNewlines)
+
+        currentTask = nil
+        currentStart = nil
+        currentMemo = ""
+
+        let durationSecDouble = max(0, endDate.timeIntervalSince(start))
+        if durationSecDouble < Double(config.minLogSeconds) {
+            return nil
+        }
+
+        let durationSec = Int(durationSecDouble.rounded())
+        let durationMin = (durationSecDouble / 60.0 * 100.0).rounded() / 100.0
+
+        let record = TaskRecord(
+            clientId: UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased(),
+            date: dateFmt.string(from: start),
+            user: config.userName.trimmingCharacters(in: .whitespacesAndNewlines),
+            task: task,
+            memo: finalMemo,
+            startTime: timeFmt.string(from: start),
+            endTime: timeFmt.string(from: endDate),
+            durationSeconds: durationSec,
+            durationMinutes: durationMin,
+            savedAt: dateTimeFmt.string(from: endDate)
+        )
+
+        if record.date == todayStr {
+            todayCompletedSeconds += durationSec
+        }
+
+        appendHistoryCSV(record)
+        enqueuePending(record)
+        return record
+    }
+
+    private func appendHistoryCSV(_ record: TaskRecord) {
+        let needsHeader = !FileManager.default.fileExists(atPath: historyURL.path)
+            || ((try? FileManager.default.attributesOfItem(atPath: historyURL.path)[.size] as? Int) ?? 0) == 0
+
+        var chunk = ""
+        if needsHeader {
+            chunk += "\u{FEFF}" + csvHeaders.joined(separator: ",") + "\n"
+        }
+        let row = [
+            record.clientId,
+            record.date,
+            record.user,
+            record.task,
+            record.memo,
+            record.startTime,
+            record.endTime,
+            String(record.durationSeconds),
+            String(format: "%.2f", record.durationMinutes),
+            record.savedAt,
+        ].map(csvEscape).joined(separator: ",")
+        chunk += row + "\n"
+
+        guard let data = chunk.data(using: .utf8) else { return }
+        if needsHeader {
+            try? data.write(to: historyURL, options: .atomic)
+        } else if let handle = try? FileHandle(forWritingTo: historyURL) {
+            defer { try? handle.close() }
+            handle.seekToEndOfFile()
+            handle.write(data)
+        }
+    }
+
+    private func loadTodaySecondsFromCSV(today: String) -> Int {
+        guard let content = try? String(contentsOf: historyURL, encoding: .utf8) else { return 0 }
+        let clean = content.hasPrefix("\u{FEFF}") ? String(content.dropFirst()) : content
+        let lines = clean.split(whereSeparator: \.isNewline)
+        guard lines.count > 1 else { return 0 }
+
+        var total = 0
+        for line in lines.dropFirst() {
+            let cols = parseCSVLine(String(line))
+            if cols.count >= 8 && cols[1] == today {
+                total += Int(Double(cols[7]) ?? 0)
+            }
+        }
+        return total
+    }
+
+    func pendingRecords() -> [TaskRecord] {
+        guard let data = try? Data(contentsOf: queueURL),
+              let records = try? JSONDecoder().decode([TaskRecord].self, from: data)
+        else { return [] }
+        return records
+    }
+
+    func pendingCount() -> Int {
+        pendingRecords().count
+    }
+
+    private func enqueuePending(_ record: TaskRecord) {
+        var queue = pendingRecords()
+        queue.append(record)
+        if let data = try? JSONEncoder.pretty.encode(queue) {
+            try? data.write(to: queueURL, options: .atomic)
+        }
+    }
+
+    private func removeAcceptedIds(_ ids: Set<String>) -> Int {
+        let remaining = pendingRecords().filter { !ids.contains($0.clientId) }
+        if let data = try? JSONEncoder.pretty.encode(remaining) {
+            try? data.write(to: queueURL, options: .atomic)
+        }
+        return remaining.count
+    }
+
+    func syncAsync(timeout: TimeInterval = 12) {
+        guard !isSyncing else { return }
+        let pending = pendingRecords()
+        guard !pending.isEmpty else {
+            onSyncStatusChanged?(true, "未送信データなし", 0)
+            return
+        }
+        let gasUrlStr = config.gasUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: gasUrlStr), !gasUrlStr.isEmpty else {
+            onSyncStatusChanged?(false, "GAS URL未設定（ローカル保存済み）", pending.count)
+            return
+        }
+
+        isSyncing = true
+        let payload = GasPostPayload(records: pending)
+        let sentIds = Set(pending.map(\.clientId))
+
+        guard let body = try? JSONEncoder().encode(payload) else {
+            isSyncing = false
+            return
+        }
+
+        var request = URLRequest(url: url, timeoutInterval: timeout)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+
+        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.isSyncing = false
+
+                if let error {
+                    self.onSyncStatusChanged?(false, "通信エラー: \(error.localizedDescription)", self.pendingCount())
+                    return
+                }
+                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                      let data,
+                      let decoded = try? JSONDecoder().decode(GasResponse.self, from: data)
+                else {
+                    self.onSyncStatusChanged?(false, "GAS応答エラー（デプロイ設定を確認）", self.pendingCount())
+                    return
+                }
+
+                if decoded.status != "ok" {
+                    let msg = decoded.message ?? "GAS側エラー"
+                    self.onSyncStatusChanged?(false, "送信失敗: \(msg)", self.pendingCount())
+                    return
+                }
+
+                let accepted = Set(decoded.acceptedIds ?? Array(sentIds))
+                let remaining = self.removeAcceptedIds(accepted.isEmpty ? sentIds : accepted)
+                let savedCount = decoded.savedCount ?? pending.count
+                self.onSyncStatusChanged?(true, "送信完了 (\(savedCount)件)", remaining)
+            }
+        }.resume()
+    }
+
+    func syncBlockingOnQuit(timeout: TimeInterval = 4.0) {
+        let pending = pendingRecords()
+        let gasUrlStr = config.gasUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !pending.isEmpty, let url = URL(string: gasUrlStr), !gasUrlStr.isEmpty else { return }
+
+        let payload = GasPostPayload(records: pending)
+        let sentIds = Set(pending.map(\.clientId))
+        guard let body = try? JSONEncoder().encode(payload) else { return }
+
+        var request = URLRequest(url: url, timeoutInterval: timeout)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+
+        let sem = DispatchSemaphore(value: 0)
+        final class Box: @unchecked Sendable {
+            var accepted: Set<String>?
+        }
+        let box = Box()
+
+        URLSession.shared.dataTask(with: request) { data, response, error in
+            defer { sem.signal() }
+            guard error == nil,
+                  let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                  let data,
+                  let decoded = try? JSONDecoder().decode(GasResponse.self, from: data),
+                  decoded.status == "ok"
+            else { return }
+            let ids = Set(decoded.acceptedIds ?? Array(sentIds))
+            box.accepted = ids.isEmpty ? sentIds : ids
+        }.resume()
+
+        _ = sem.wait(timeout: .now() + timeout)
+        if let accepted = box.accepted {
+            _ = removeAcceptedIds(accepted)
+        }
+    }
+}
+
+private extension JSONEncoder {
+    static var pretty: JSONEncoder {
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return enc
+    }
+}
+
+// MARK: - Non-activating Floating Panel
+
+final class FloatingPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    init(contentRect: NSRect) {
+        super.init(
+            contentRect: contentRect,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        isFloatingPanel = true
+        level = .floating
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        hidesOnDeactivate = false
+        isMovableByWindowBackground = false
+        acceptsMouseMovedEvents = true
+    }
+}
+
+// MARK: - Custom Styled Button
+
+final class PillButton: NSButton {
+    var baseColor: NSColor = NSColor(white: 1.0, alpha: 0.08)
+    var hoverColor: NSColor = NSColor(white: 1.0, alpha: 0.16)
+    var textColor: NSColor = .white
+    var cornerRadius: CGFloat = 8
+    var borderColor: NSColor = NSColor(white: 1.0, alpha: 0.12)
+    private var isHovered = false
+    private var trackingAreaRef: NSTrackingArea?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        isBordered = false
+        bezelStyle = .rounded
+        wantsLayer = true
+        font = .systemFont(ofSize: 12, weight: .medium)
+        updateAppearance()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let old = trackingAreaRef { removeTrackingArea(old) }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeAlways],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingAreaRef = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isHovered = true
+        updateAppearance()
+        super.mouseEntered(with: event)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isHovered = false
+        updateAppearance()
+        super.mouseExited(with: event)
+    }
+
+    func updateAppearance() {
+        wantsLayer = true
+        layer?.cornerRadius = cornerRadius
+        layer?.backgroundColor = (isEnabled ? (isHovered ? hoverColor : baseColor) : NSColor(white: 1.0, alpha: 0.04)).cgColor
+        layer?.borderWidth = 1
+        layer?.borderColor = (isEnabled ? borderColor : NSColor(white: 1.0, alpha: 0.06)).cgColor
+
+        let effectiveText = isEnabled ? textColor : NSColor(white: 1.0, alpha: 0.35)
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        attributedTitle = NSAttributedString(
+            string: title,
+            attributes: [
+                .foregroundColor: effectiveText,
+                .font: font ?? NSFont.systemFont(ofSize: 12, weight: .medium),
+                .paragraphStyle: style,
+            ]
+        )
+    }
+}
+
+// MARK: - Root Container View (Glass Effect + Hover + Drag)
+
+@MainActor
+final class WidgetContainerView: NSVisualEffectView {
+    var onHoverEntered: (() -> Void)?
+    var onHoverExited: (() -> Void)?
+    var onDragBegan: (() -> Void)?
+    var onDragMoved: ((NSPoint) -> Void)?
+    var onDragEnded: (() -> Void)?
+
+    private var trackingAreaRef: NSTrackingArea?
+    private var dragStartScreenPoint: NSPoint?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        material = .hudWindow
+        blendingMode = .behindWindow
+        state = .active
+        appearance = NSAppearance(named: .darkAqua)
+        wantsLayer = true
+        layer?.cornerRadius = 19
+        layer?.masksToBounds = true
+        layer?.backgroundColor = NSColor(calibratedRed: 0.09, green: 0.12, blue: 0.17, alpha: 0.94).cgColor
+        layer?.borderWidth = 1.2
+        layer?.borderColor = NSColor(calibratedRed: 0.55, green: 0.65, blue: 0.80, alpha: 0.55).cgColor
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let old = trackingAreaRef { removeTrackingArea(old) }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingAreaRef = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        onHoverEntered?()
+        super.mouseEntered(with: event)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        onHoverExited?()
+        super.mouseExited(with: event)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        dragStartScreenPoint = NSEvent.mouseLocation
+        onDragBegan?()
+        super.mouseDown(with: event)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let start = dragStartScreenPoint else { return }
+        let current = NSEvent.mouseLocation
+        let delta = NSPoint(x: current.x - start.x, y: current.y - start.y)
+        dragStartScreenPoint = current
+        onDragMoved?(delta)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        dragStartScreenPoint = nil
+        onDragEnded?()
+        super.mouseUp(with: event)
+    }
+
+    func setActiveBorder(_ active: Bool, expanded: Bool) {
+        layer?.cornerRadius = expanded ? 14 : 19
+        layer?.backgroundColor = NSColor(calibratedRed: 0.09, green: 0.12, blue: 0.17, alpha: 0.94).cgColor
+        layer?.borderColor = active
+            ? NSColor(calibratedRed: 0.06, green: 0.78, blue: 0.54, alpha: 0.90).cgColor
+            : NSColor(calibratedRed: 0.55, green: 0.65, blue: 0.80, alpha: 0.55).cgColor
+    }
+}
+
+// MARK: - Settings Window Controller
+
+@MainActor
+final class SettingsWindowController: NSWindowController, NSWindowDelegate {
+    private let store: TaskStore
+    private let onSaved: () -> Void
+    var onCloseCallback: (() -> Void)?
+
+    private let urlField = NSTextField()
+    private let userField = NSTextField()
+    private let delayField = NSTextField()
+    private let tasksTextView = NSTextView()
+    private let menuTimerCheckbox = NSButton(checkboxWithTitle: "メニューバーに経過時間を表示", target: nil, action: nil)
+    private let showWidgetCheckbox = NSButton(checkboxWithTitle: "フローティングウィジェットを表示", target: nil, action: nil)
+    private let statusLabel = NSTextField(labelWithString: "")
+
+    init(store: TaskStore, onSaved: @escaping () -> Void) {
+        self.store = store
+        self.onSaved = onSaved
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 490, height: 430),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "TaskLogs 設定"
+        window.level = .floating
+        window.isReleasedWhenClosed = false
+        window.center()
+
+        super.init(window: window)
+        window.delegate = self
+        buildUI()
+        populate()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func buildUI() {
+        guard let content = window?.contentView else { return }
+        content.wantsLayer = true
+
+        let root = NSStackView()
+        root.orientation = .vertical
+        root.alignment = .leading
+        root.spacing = 12
+        root.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(root)
+
+        NSLayoutConstraint.activate([
+            root.topAnchor.constraint(equalTo: content.topAnchor, constant: 18),
+            root.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
+            root.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            root.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16),
+        ])
+
+        // GAS URL
+        let urlLabel = NSTextField(labelWithString: "GAS WebアプリURL")
+        urlLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        let urlRow = NSStackView()
+        urlRow.orientation = .horizontal
+        urlRow.spacing = 8
+        urlField.placeholderString = "https://script.google.com/macros/s/.../exec"
+        let testBtn = NSButton(title: "接続テスト", target: self, action: #selector(testConnection))
+        testBtn.bezelStyle = .rounded
+        urlRow.addArrangedSubview(urlField)
+        urlRow.addArrangedSubview(testBtn)
+        urlRow.translatesAutoresizingMaskIntoConstraints = false
+
+        root.addArrangedSubview(urlLabel)
+        root.addArrangedSubview(urlRow)
+        urlRow.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
+
+        // User & Delay row
+        let row2 = NSStackView()
+        row2.orientation = .horizontal
+        row2.spacing = 14
+        row2.distribution = .fillEqually
+
+        let userStack = NSStackView()
+        userStack.orientation = .vertical
+        userStack.alignment = .leading
+        userStack.spacing = 4
+        let uLabel = NSTextField(labelWithString: "担当者名")
+        uLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        userStack.addArrangedSubview(uLabel)
+        userStack.addArrangedSubview(userField)
+        userField.widthAnchor.constraint(equalTo: userStack.widthAnchor).isActive = true
+
+        let delayStack = NSStackView()
+        delayStack.orientation = .vertical
+        delayStack.alignment = .leading
+        delayStack.spacing = 4
+        let dLabel = NSTextField(labelWithString: "自動格納までの時間 (ms)")
+        dLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        delayStack.addArrangedSubview(dLabel)
+        delayStack.addArrangedSubview(delayField)
+        delayField.widthAnchor.constraint(equalTo: delayStack.widthAnchor).isActive = true
+
+        row2.addArrangedSubview(userStack)
+        row2.addArrangedSubview(delayStack)
+        root.addArrangedSubview(row2)
+        row2.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
+
+        // Checkboxes
+        root.addArrangedSubview(menuTimerCheckbox)
+        root.addArrangedSubview(showWidgetCheckbox)
+
+        // Tasks list
+        let tLabel = NSTextField(labelWithString: "タスク区分一覧（1行に1項目）")
+        tLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        root.addArrangedSubview(tLabel)
+
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.borderType = .bezelBorder
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.heightAnchor.constraint(equalToConstant: 140).isActive = true
+        tasksTextView.isRichText = false
+        tasksTextView.font = .systemFont(ofSize: 13)
+        tasksTextView.autoresizingMask = [.width]
+        scroll.documentView = tasksTextView
+        root.addArrangedSubview(scroll)
+        scroll.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
+
+        // Status label
+        statusLabel.font = .systemFont(ofSize: 11)
+        statusLabel.textColor = .secondaryLabelColor
+        statusLabel.lineBreakMode = .byWordWrapping
+        statusLabel.maximumNumberOfLines = 2
+        root.addArrangedSubview(statusLabel)
+        statusLabel.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
+
+        // Footer buttons
+        let footer = NSStackView()
+        footer.orientation = .horizontal
+        footer.spacing = 8
+
+        let openFolderBtn = NSButton(title: "データフォルダを開く", target: self, action: #selector(openDataFolder))
+        openFolderBtn.bezelStyle = .rounded
+        let spacer = NSView()
+        let cancelBtn = NSButton(title: "キャンセル", target: self, action: #selector(cancel))
+        cancelBtn.bezelStyle = .rounded
+        let saveBtn = NSButton(title: "保存", target: self, action: #selector(save))
+        saveBtn.bezelStyle = .rounded
+        saveBtn.keyEquivalent = "\r"
+
+        footer.addArrangedSubview(openFolderBtn)
+        footer.addArrangedSubview(spacer)
+        footer.addArrangedSubview(cancelBtn)
+        footer.addArrangedSubview(saveBtn)
+        root.addArrangedSubview(footer)
+        footer.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
+    }
+
+    func populate() {
+        urlField.stringValue = store.config.gasUrl
+        userField.stringValue = store.config.userName
+        delayField.stringValue = String(store.config.collapseDelayMs)
+        tasksTextView.string = store.config.tasks.joined(separator: "\n")
+        menuTimerCheckbox.state = store.config.showMenuBarTimer ? .on : .off
+        showWidgetCheckbox.state = store.config.showFloatingWidget ? .on : .off
+        statusLabel.stringValue = "設定・CSV保存先: \(store.dataDir.path)"
+        statusLabel.textColor = .secondaryLabelColor
+    }
+
+    @objc private func openDataFolder() {
+        NSWorkspace.shared.open(store.dataDir)
+    }
+
+    @objc private func testConnection() {
+        let urlStr = urlField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: urlStr), !urlStr.isEmpty else {
+            statusLabel.textColor = .systemRed
+            statusLabel.stringValue = "URLを入力してからテストしてください。"
+            return
+        }
+        statusLabel.textColor = .systemBlue
+        statusLabel.stringValue = "接続確認中..."
+
+        URLSession.shared.dataTask(with: URLRequest(url: url, timeoutInterval: 8)) { [weak self] data, response, error in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if let error {
+                    self.statusLabel.textColor = .systemRed
+                    self.statusLabel.stringValue = "接続エラー: \(error.localizedDescription)"
+                    return
+                }
+                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                      let data,
+                      let decoded = try? JSONDecoder().decode(GasResponse.self, from: data),
+                      decoded.status == "ok"
+                else {
+                    self.statusLabel.textColor = .systemOrange
+                    self.statusLabel.stringValue = "想定外の応答です。デプロイ設定（アクセス: 全員）を確認してください。"
+                    return
+                }
+                self.statusLabel.textColor = .systemGreen
+                self.statusLabel.stringValue = "接続成功: GAS Webアプリは正常に応答しています。"
+            }
+        }.resume()
+    }
+
+    @objc private func save() {
+        let tasks = tasksTextView.string
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard !tasks.isEmpty else {
+            statusLabel.textColor = .systemRed
+            statusLabel.stringValue = "タスク区分を1つ以上入力してください。"
+            return
+        }
+
+        store.config.gasUrl = urlField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        store.config.userName = userField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        store.config.tasks = tasks
+        store.config.collapseDelayMs = max(100, min(5000, Int(delayField.stringValue) ?? 500))
+        store.config.showMenuBarTimer = (menuTimerCheckbox.state == .on)
+        store.config.showFloatingWidget = (showWidgetCheckbox.state == .on)
+        store.saveConfig()
+
+        onSaved()
+        if store.pendingCount() > 0 && !store.config.gasUrl.isEmpty {
+            store.syncAsync()
+        }
+        close()
+    }
+
+    @objc private func cancel() {
+        close()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        onCloseCallback?()
+    }
+}
+
+// MARK: - App Delegate
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
+    private let store = TaskStore()
+    private var panel: FloatingPanel!
+    private var container: WidgetContainerView!
+    private var statusItem: NSStatusItem!
+    private var statusMenu = NSMenu()
+    private var settingsController: SettingsWindowController?
+
+    // Compact views
+    private let compactView = NSView()
+    private let compactDot = NSView()
+    private let compactTaskLabel = NSTextField(labelWithString: "計測停止中")
+    private let compactTimeLabel = NSTextField(labelWithString: "")
+
+    // Expanded views
+    private let expandedView = NSView()
+    private let expDot = NSView()
+    private let expTimerLabel = NSTextField(labelWithString: "待機中")
+    private let taskGridContainer = NSView()
+    private var taskButtons: [String: PillButton] = [:]
+    private let memoField = NSTextField()
+    private let stopButton = PillButton(frame: .zero)
+    private let todayLabel = NSTextField(labelWithString: "本日合計: 00:00:00")
+    private let syncBadge = PillButton(frame: .zero)
+
+    private var isExpanded = false
+    private var isDragging = false
+    private var isDialogOpen = false
+    private var compactAnchorFrame: NSRect = .zero
+    private var collapseTimer: Timer?
+    private var tickTimer: Timer?
+    private var lastSyncMessage = ""
+
+    private static let reopenNotificationName = Notification.Name("local.tasklogs.mac.reopen")
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // 既に起動中の場合は既存インスタンスへ前面表示を依頼して終了（二重起動防止）
+        if let bundleId = Bundle.main.bundleIdentifier {
+            let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleId)
+                .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
+            if !others.isEmpty {
+                DistributedNotificationCenter.default().postNotificationName(
+                    Self.reopenNotificationName,
+                    object: nil,
+                    userInfo: nil,
+                    deliverImmediately: true
+                )
+                NSApp.terminate(nil)
+                return
+            }
+        }
+
+        DistributedNotificationCenter.default().addObserver(
+            forName: Self.reopenNotificationName,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.revealAndExpand()
+            }
+        }
+
+        NSApp.setActivationPolicy(.accessory)
+
+        setupPanel()
+        setupMenuBar()
+        bindStore()
+        restorePosition()
+        refreshUI()
+
+        store.config.showFloatingWidget = true
+        panel.orderFrontRegardless()
+
+        // 初回起動（GAS URL未設定）のときは見つけやすいように展開して表示
+        if store.config.gasUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            expandPanel()
+        }
+
+        tickTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.updateTimeLabels()
+            }
+        }
+
+        if store.pendingCount() > 0 && !store.config.gasUrl.isEmpty {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                self?.store.syncAsync()
+            }
+        }
+    }
+
+    private func revealAndExpand() {
+        store.config.showFloatingWidget = true
+        store.saveConfig()
+        restorePosition()
+        panel.orderFrontRegardless()
+        expandPanel()
+        rebuildMenu()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        savePosition()
+        if store.isRunning {
+            store.stop(memo: memoField.stringValue, syncAfter: false)
+        }
+        store.syncBlockingOnQuit(timeout: 4.0)
+    }
+
+    // MARK: Setup Panel
+
+    private func setupPanel() {
+        panel = FloatingPanel(contentRect: NSRect(origin: .zero, size: compactSize))
+        container = WidgetContainerView(frame: NSRect(origin: .zero, size: compactSize))
+        container.autoresizingMask = [.width, .height]
+        panel.contentView = container
+
+        container.onHoverEntered = { [weak self] in
+            self?.collapseTimer?.invalidate()
+            self?.expandPanel()
+        }
+        container.onHoverExited = { [weak self] in
+            self?.scheduleCollapse()
+        }
+        container.onDragBegan = { [weak self] in
+            self?.isDragging = true
+            self?.collapseTimer?.invalidate()
+        }
+        container.onDragMoved = { [weak self] delta in
+            guard let self else { return }
+            var frame = self.panel.frame
+            frame.origin.x += delta.x
+            frame.origin.y += delta.y
+            let clamped = self.clampFrame(frame)
+            self.panel.setFrame(clamped, display: true)
+        }
+        container.onDragEnded = { [weak self] in
+            guard let self else { return }
+            self.isDragging = false
+            self.updateCompactAnchorFromCurrentFrame()
+            self.savePosition()
+            if !self.isMouseInsidePanel() {
+                self.scheduleCollapse()
+            }
+        }
+
+        buildCompactView()
+        buildExpandedView()
+
+        compactView.frame = container.bounds
+        compactView.autoresizingMask = [.width, .height]
+        container.addSubview(compactView)
+
+        expandedView.frame = container.bounds
+        expandedView.autoresizingMask = [.width, .height]
+        expandedView.isHidden = true
+        container.addSubview(expandedView)
+    }
+
+    private func buildCompactView() {
+        compactDot.wantsLayer = true
+        compactDot.layer?.cornerRadius = 4.5
+        compactDot.layer?.backgroundColor = NSColor(white: 0.55, alpha: 1.0).cgColor
+        compactDot.translatesAutoresizingMaskIntoConstraints = false
+
+        compactTaskLabel.font = .systemFont(ofSize: 12, weight: .medium)
+        compactTaskLabel.textColor = NSColor(white: 0.72, alpha: 1.0)
+        compactTaskLabel.lineBreakMode = .byTruncatingTail
+        compactTaskLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        compactTimeLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .bold)
+        compactTimeLabel.textColor = NSColor(calibratedRed: 0.43, green: 0.91, blue: 0.72, alpha: 1.0)
+        compactTimeLabel.alignment = .right
+        compactTimeLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        compactView.addSubview(compactDot)
+        compactView.addSubview(compactTaskLabel)
+        compactView.addSubview(compactTimeLabel)
+
+        NSLayoutConstraint.activate([
+            compactDot.leadingAnchor.constraint(equalTo: compactView.leadingAnchor, constant: 13),
+            compactDot.centerYAnchor.constraint(equalTo: compactView.centerYAnchor),
+            compactDot.widthAnchor.constraint(equalToConstant: 9),
+            compactDot.heightAnchor.constraint(equalToConstant: 9),
+
+            compactTaskLabel.leadingAnchor.constraint(equalTo: compactDot.trailingAnchor, constant: 8),
+            compactTaskLabel.centerYAnchor.constraint(equalTo: compactView.centerYAnchor),
+
+            compactTimeLabel.trailingAnchor.constraint(equalTo: compactView.trailingAnchor, constant: -13),
+            compactTimeLabel.centerYAnchor.constraint(equalTo: compactView.centerYAnchor),
+            compactTimeLabel.leadingAnchor.constraint(greaterThanOrEqualTo: compactTaskLabel.trailingAnchor, constant: 6),
+        ])
+    }
+
+    private func buildExpandedView() {
+        // Header
+        expDot.wantsLayer = true
+        expDot.layer?.cornerRadius = 4
+        expDot.translatesAutoresizingMaskIntoConstraints = false
+
+        let titleLabel = NSTextField(labelWithString: "TaskLogs")
+        titleLabel.font = .systemFont(ofSize: 12, weight: .bold)
+        titleLabel.textColor = .white
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        expTimerLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+        expTimerLabel.textColor = NSColor(white: 0.72, alpha: 1.0)
+        expTimerLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        let settingsBtn = PillButton(frame: .zero)
+        settingsBtn.title = "⚙"
+        settingsBtn.toolTip = "設定"
+        settingsBtn.baseColor = .clear
+        settingsBtn.borderColor = .clear
+        settingsBtn.cornerRadius = 5
+        settingsBtn.font = .systemFont(ofSize: 13)
+        settingsBtn.target = self
+        settingsBtn.action = #selector(openSettings)
+        settingsBtn.translatesAutoresizingMaskIntoConstraints = false
+
+        let closeBtn = PillButton(frame: .zero)
+        closeBtn.title = "×"
+        closeBtn.toolTip = "ウィジェットを非表示（メニューバーに常駐）"
+        closeBtn.baseColor = .clear
+        closeBtn.hoverColor = NSColor.systemRed.withAlphaComponent(0.75)
+        closeBtn.borderColor = .clear
+        closeBtn.cornerRadius = 5
+        closeBtn.font = .systemFont(ofSize: 15, weight: .bold)
+        closeBtn.target = self
+        closeBtn.action = #selector(hideWidgetToMenuBar)
+        closeBtn.translatesAutoresizingMaskIntoConstraints = false
+
+        let divider = NSView()
+        divider.wantsLayer = true
+        divider.layer?.backgroundColor = NSColor(white: 1.0, alpha: 0.12).cgColor
+        divider.translatesAutoresizingMaskIntoConstraints = false
+
+        taskGridContainer.translatesAutoresizingMaskIntoConstraints = false
+
+        memoField.placeholderString = "案件名／メモ（任意）"
+        memoField.font = .systemFont(ofSize: 12)
+        memoField.focusRingType = .none
+        memoField.delegate = self
+        memoField.translatesAutoresizingMaskIntoConstraints = false
+
+        stopButton.title = "■  停止（休憩）"
+        stopButton.font = .systemFont(ofSize: 14, weight: .bold)
+        stopButton.cornerRadius = 10
+        stopButton.baseColor = NSColor(calibratedRed: 0.78, green: 0.16, blue: 0.16, alpha: 0.94)
+        stopButton.hoverColor = NSColor(calibratedRed: 0.90, green: 0.22, blue: 0.22, alpha: 1.0)
+        stopButton.borderColor = NSColor(calibratedRed: 1.0, green: 0.48, blue: 0.48, alpha: 0.90)
+        stopButton.target = self
+        stopButton.action = #selector(stopClicked)
+        stopButton.translatesAutoresizingMaskIntoConstraints = false
+
+        todayLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
+        todayLabel.textColor = NSColor(white: 0.72, alpha: 1.0)
+        todayLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        syncBadge.title = ""
+        syncBadge.baseColor = NSColor(calibratedRed: 0.55, green: 0.25, blue: 0.05, alpha: 0.9)
+        syncBadge.hoverColor = NSColor(calibratedRed: 0.70, green: 0.34, blue: 0.06, alpha: 1.0)
+        syncBadge.borderColor = NSColor(calibratedRed: 0.95, green: 0.62, blue: 0.05, alpha: 0.8)
+        syncBadge.textColor = NSColor(calibratedRed: 1.0, green: 0.92, blue: 0.65, alpha: 1.0)
+        syncBadge.font = .systemFont(ofSize: 10, weight: .semibold)
+        syncBadge.cornerRadius = 8
+        syncBadge.isHidden = true
+        syncBadge.target = self
+        syncBadge.action = #selector(manualSyncClicked)
+        syncBadge.translatesAutoresizingMaskIntoConstraints = false
+
+        [expDot, titleLabel, expTimerLabel, settingsBtn, closeBtn, divider,
+         taskGridContainer, memoField, stopButton, todayLabel, syncBadge].forEach {
+            expandedView.addSubview($0)
+        }
+
+        NSLayoutConstraint.activate([
+            expDot.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 13),
+            expDot.topAnchor.constraint(equalTo: expandedView.topAnchor, constant: 17),
+            expDot.widthAnchor.constraint(equalToConstant: 8),
+            expDot.heightAnchor.constraint(equalToConstant: 8),
+
+            titleLabel.leadingAnchor.constraint(equalTo: expDot.trailingAnchor, constant: 6),
+            titleLabel.centerYAnchor.constraint(equalTo: expDot.centerYAnchor),
+
+            expTimerLabel.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: 8),
+            expTimerLabel.centerYAnchor.constraint(equalTo: expDot.centerYAnchor),
+            expTimerLabel.trailingAnchor.constraint(lessThanOrEqualTo: settingsBtn.leadingAnchor, constant: -6),
+
+            closeBtn.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -10),
+            closeBtn.centerYAnchor.constraint(equalTo: expDot.centerYAnchor),
+            closeBtn.widthAnchor.constraint(equalToConstant: 24),
+            closeBtn.heightAnchor.constraint(equalToConstant: 24),
+
+            settingsBtn.trailingAnchor.constraint(equalTo: closeBtn.leadingAnchor, constant: -2),
+            settingsBtn.centerYAnchor.constraint(equalTo: expDot.centerYAnchor),
+            settingsBtn.widthAnchor.constraint(equalToConstant: 24),
+            settingsBtn.heightAnchor.constraint(equalToConstant: 24),
+
+            divider.topAnchor.constraint(equalTo: expandedView.topAnchor, constant: 36),
+            divider.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 12),
+            divider.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -12),
+            divider.heightAnchor.constraint(equalToConstant: 1),
+
+            taskGridContainer.topAnchor.constraint(equalTo: divider.bottomAnchor, constant: 8),
+            taskGridContainer.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 12),
+            taskGridContainer.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -12),
+
+            memoField.topAnchor.constraint(equalTo: taskGridContainer.bottomAnchor, constant: 8),
+            memoField.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 12),
+            memoField.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -12),
+            memoField.heightAnchor.constraint(equalToConstant: 26),
+
+            stopButton.topAnchor.constraint(equalTo: memoField.bottomAnchor, constant: 10),
+            stopButton.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 12),
+            stopButton.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -12),
+            stopButton.heightAnchor.constraint(equalToConstant: stopButtonHeight),
+
+            todayLabel.topAnchor.constraint(equalTo: stopButton.bottomAnchor, constant: 8),
+            todayLabel.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 13),
+            todayLabel.bottomAnchor.constraint(equalTo: expandedView.bottomAnchor, constant: -10),
+
+            syncBadge.centerYAnchor.constraint(equalTo: todayLabel.centerYAnchor),
+            syncBadge.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -12),
+            syncBadge.heightAnchor.constraint(equalToConstant: 20),
+        ])
+
+        rebuildTaskButtons()
+    }
+
+    private func rebuildTaskButtons() {
+        taskGridContainer.subviews.forEach { $0.removeFromSuperview() }
+        taskButtons.removeAll()
+
+        let tasks = store.config.tasks
+        let rows = (tasks.count + 1) / 2
+        let rowHeight: CGFloat = taskButtonHeight
+        let spacing: CGFloat = taskButtonSpacing
+
+        var prevConstraints: [NSLayoutConstraint] = []
+        let totalHeight = CGFloat(rows) * rowHeight + CGFloat(max(0, rows - 1)) * spacing
+
+        for constraint in taskGridContainer.constraints where constraint.firstAttribute == .height {
+            taskGridContainer.removeConstraint(constraint)
+        }
+        prevConstraints.append(taskGridContainer.heightAnchor.constraint(equalToConstant: totalHeight))
+
+        for (idx, task) in tasks.enumerated() {
+            let btn = PillButton(frame: .zero)
+            btn.title = task
+            btn.font = .systemFont(ofSize: 14, weight: .semibold)
+            btn.cornerRadius = 10
+            btn.target = self
+            btn.action = #selector(taskButtonClicked(_:))
+            btn.translatesAutoresizingMaskIntoConstraints = false
+            taskGridContainer.addSubview(btn)
+            taskButtons[task] = btn
+
+            let row = idx / 2
+            let col = idx % 2
+            let topOffset = CGFloat(row) * (rowHeight + spacing)
+
+            let isLastOdd = (idx == tasks.count - 1) && (tasks.count % 2 == 1)
+            prevConstraints.append(btn.topAnchor.constraint(equalTo: taskGridContainer.topAnchor, constant: topOffset))
+            prevConstraints.append(btn.heightAnchor.constraint(equalToConstant: rowHeight))
+
+            if isLastOdd {
+                prevConstraints.append(btn.leadingAnchor.constraint(equalTo: taskGridContainer.leadingAnchor))
+                prevConstraints.append(btn.trailingAnchor.constraint(equalTo: taskGridContainer.trailingAnchor))
+            } else if col == 0 {
+                prevConstraints.append(btn.leadingAnchor.constraint(equalTo: taskGridContainer.leadingAnchor))
+                prevConstraints.append(btn.trailingAnchor.constraint(equalTo: taskGridContainer.centerXAnchor, constant: -(spacing / 2)))
+            } else {
+                prevConstraints.append(btn.leadingAnchor.constraint(equalTo: taskGridContainer.centerXAnchor, constant: (spacing / 2)))
+                prevConstraints.append(btn.trailingAnchor.constraint(equalTo: taskGridContainer.trailingAnchor))
+            }
+        }
+
+        NSLayoutConstraint.activate(prevConstraints)
+    }
+
+    private func expandedSize() -> NSSize {
+        let rows = max(1, (store.config.tasks.count + 1) / 2)
+        let gridHeight = CGFloat(rows) * taskButtonHeight + CGFloat(max(0, rows - 1)) * taskButtonSpacing
+        // header(36) + gap(8) + grid + gap(8) + memo(26) + gap(10) + stop(38) + gap(8) + footer(28)
+        let height = 36 + 8 + gridHeight + 8 + 26 + 10 + stopButtonHeight + 8 + 28
+        return NSSize(width: expandedWidth, height: height)
+    }
+
+    // MARK: Menu Bar
+
+    private func setupMenuBar() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = statusItem.button {
+            button.title = "○ TaskLogs"
+            button.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        }
+        statusItem.menu = statusMenu
+        rebuildMenu()
+    }
+
+    private func rebuildMenu() {
+        statusMenu.removeAllItems()
+
+        // Status header
+        let statusTitle: String
+        if let task = store.currentTask {
+            statusTitle = "計測中: \(task) (\(formatElapsed(store.currentElapsedSeconds())))"
+        } else {
+            statusTitle = "計測停止中"
+        }
+        let headerItem = NSMenuItem(title: statusTitle, action: nil, keyEquivalent: "")
+        headerItem.isEnabled = false
+        statusMenu.addItem(headerItem)
+
+        let totalItem = NSMenuItem(
+            title: "本日合計: \(formatElapsed(store.todayTotalSeconds(), alwaysHMS: true))",
+            action: nil,
+            keyEquivalent: ""
+        )
+        totalItem.isEnabled = false
+        statusMenu.addItem(totalItem)
+        statusMenu.addItem(.separator())
+
+        // Tasks
+        for task in store.config.tasks {
+            let item = NSMenuItem(title: task, action: #selector(menuTaskClicked(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = task
+            item.state = (store.currentTask == task) ? .on : .off
+            statusMenu.addItem(item)
+        }
+
+        statusMenu.addItem(.separator())
+
+        let stopItem = NSMenuItem(title: "■ 停止（休憩）", action: #selector(stopClicked), keyEquivalent: "s")
+        stopItem.target = self
+        stopItem.isEnabled = store.isRunning
+        statusMenu.addItem(stopItem)
+
+        let pending = store.pendingCount()
+        if pending > 0 {
+            let syncItem = NSMenuItem(title: "未送信データを再送（\(pending)件）", action: #selector(manualSyncClicked), keyEquivalent: "")
+            syncItem.target = self
+            statusMenu.addItem(syncItem)
+        }
+
+        statusMenu.addItem(.separator())
+
+        let toggleTitle = panel.isVisible ? "フローティング表示を隠す" : "フローティング表示を出す"
+        let toggleItem = NSMenuItem(title: toggleTitle, action: #selector(toggleWidgetVisibility), keyEquivalent: "")
+        toggleItem.target = self
+        statusMenu.addItem(toggleItem)
+
+        let openDataItem = NSMenuItem(title: "バックアップCSVフォルダを開く", action: #selector(openDataFolder), keyEquivalent: "")
+        openDataItem.target = self
+        statusMenu.addItem(openDataItem)
+
+        let settingsItem = NSMenuItem(title: "設定…", action: #selector(openSettings), keyEquivalent: ",")
+        settingsItem.target = self
+        statusMenu.addItem(settingsItem)
+
+        statusMenu.addItem(.separator())
+
+        let quitItem = NSMenuItem(title: "TaskLogs を終了", action: #selector(quitApp), keyEquivalent: "q")
+        quitItem.target = self
+        statusMenu.addItem(quitItem)
+    }
+
+    // MARK: Store Binding
+
+    private func bindStore() {
+        store.onStateChanged = { [weak self] in
+            self?.refreshUI()
+        }
+        store.onSyncStatusChanged = { [weak self] ok, msg, _ in
+            guard let self else { return }
+            self.lastSyncMessage = msg
+            self.updateSyncBadge()
+            self.rebuildMenu()
+            if !ok {
+                self.syncBadge.toolTip = "\(msg)\nクリックで再送"
+            }
+        }
+    }
+
+    // MARK: Position & Animation
+
+    private func currentVisibleFrame(around point: NSPoint? = nil) -> NSRect {
+        if let p = point, let screen = NSScreen.screens.first(where: { $0.frame.contains(p) }) {
+            return screen.visibleFrame
+        }
+        return panel.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+    }
+
+    private func clampFrame(_ frame: NSRect) -> NSRect {
+        let center = NSPoint(x: frame.midX, y: frame.midY)
+        let vis = currentVisibleFrame(around: center)
+        let x = max(vis.minX + 8, min(frame.origin.x, vis.maxX - frame.width - 8))
+        let y = max(vis.minY + 8, min(frame.origin.y, vis.maxY - frame.height - 8))
+        return NSRect(x: x, y: y, width: frame.width, height: frame.height)
+    }
+
+    private func restorePosition() {
+        let origin: NSPoint
+        if let x = store.config.posX, let y = store.config.posY {
+            origin = NSPoint(x: x, y: y)
+        } else {
+            let vis = currentVisibleFrame()
+            origin = NSPoint(x: vis.maxX - compactSize.width - 24, y: vis.minY + 28)
+        }
+        let rect = clampFrame(NSRect(origin: origin, size: compactSize))
+        compactAnchorFrame = rect
+        panel.setFrame(rect, display: true)
+    }
+
+    private func savePosition() {
+        store.config.posX = Double(compactAnchorFrame.origin.x)
+        store.config.posY = Double(compactAnchorFrame.origin.y)
+        store.saveConfig()
+    }
+
+    private func updateCompactAnchorFromCurrentFrame() {
+        let cur = panel.frame
+        if !isExpanded {
+            compactAnchorFrame = cur
+            return
+        }
+        let vis = currentVisibleFrame(around: NSPoint(x: cur.midX, y: cur.midY))
+        let ax = cur.midX > vis.midX ? (cur.maxX - compactSize.width) : cur.minX
+        let ay = cur.midY > vis.midY ? (cur.maxY - compactSize.height) : cur.minY
+        compactAnchorFrame = clampFrame(NSRect(origin: NSPoint(x: ax, y: ay), size: compactSize))
+    }
+
+    private func isMouseInsidePanel() -> Bool {
+        panel.frame.contains(NSEvent.mouseLocation)
+    }
+
+    private func expandPanel() {
+        collapseTimer?.invalidate()
+        guard !isExpanded else { return }
+        isExpanded = true
+        compactAnchorFrame = panel.frame
+
+        let expSize = expandedSize()
+        let vis = currentVisibleFrame(around: NSPoint(x: compactAnchorFrame.midX, y: compactAnchorFrame.midY))
+
+        let targetX = compactAnchorFrame.midX > vis.midX
+            ? (compactAnchorFrame.maxX - expSize.width)
+            : compactAnchorFrame.minX
+        let targetY = compactAnchorFrame.midY > vis.midY
+            ? (compactAnchorFrame.maxY - expSize.height)
+            : compactAnchorFrame.minY
+
+        let targetFrame = clampFrame(NSRect(origin: NSPoint(x: targetX, y: targetY), size: expSize))
+
+        compactView.isHidden = true
+        expandedView.isHidden = false
+        container.setActiveBorder(store.isRunning, expanded: true)
+
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.16
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().setFrame(targetFrame, display: true)
+        }
+    }
+
+    private func scheduleCollapse() {
+        collapseTimer?.invalidate()
+        let delay = TimeInterval(store.config.collapseDelayMs) / 1000.0
+        collapseTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.collapseIfNeeded()
+            }
+        }
+    }
+
+    private func collapseIfNeeded() {
+        guard isExpanded, !isDragging, !isDialogOpen else { return }
+        if memoField.currentEditor() != nil { return }
+        if isMouseInsidePanel() { return }
+
+        isExpanded = false
+        let target = clampFrame(NSRect(origin: compactAnchorFrame.origin, size: compactSize))
+        container.setActiveBorder(store.isRunning, expanded: false)
+
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.16
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().setFrame(target, display: true)
+        }, completionHandler: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, !self.isExpanded else { return }
+                self.expandedView.isHidden = true
+                self.compactView.isHidden = false
+            }
+        })
+    }
+
+    // MARK: UI Refresh
+
+    private func refreshUI() {
+        let running = store.isRunning
+        let activeTask = store.currentTask ?? ""
+
+        let dotColor = running
+            ? NSColor(calibratedRed: 0.06, green: 0.73, blue: 0.51, alpha: 1.0)
+            : NSColor(white: 0.50, alpha: 1.0)
+        compactDot.layer?.backgroundColor = dotColor.cgColor
+        expDot.layer?.backgroundColor = dotColor.cgColor
+        container.setActiveBorder(running, expanded: isExpanded)
+
+        if running {
+            compactTaskLabel.stringValue = elideText(activeTask, maxChars: 6)
+            compactTaskLabel.textColor = .white
+            compactTaskLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+            expTimerLabel.textColor = NSColor(calibratedRed: 0.43, green: 0.91, blue: 0.72, alpha: 1.0)
+        } else {
+            compactTaskLabel.stringValue = "計測停止中"
+            compactTaskLabel.textColor = NSColor(white: 0.68, alpha: 1.0)
+            compactTaskLabel.font = .systemFont(ofSize: 12, weight: .medium)
+            compactTimeLabel.stringValue = ""
+            expTimerLabel.stringValue = "待機中"
+            expTimerLabel.textColor = NSColor(white: 0.68, alpha: 1.0)
+        }
+
+        for (idx, name) in store.config.tasks.enumerated() {
+            guard let btn = taskButtons[name] else { continue }
+            if running && name == activeTask {
+                btn.baseColor = NSColor(calibratedRed: 0.04, green: 0.68, blue: 0.44, alpha: 1.0)
+                btn.hoverColor = NSColor(calibratedRed: 0.06, green: 0.78, blue: 0.52, alpha: 1.0)
+                btn.borderColor = NSColor(calibratedRed: 0.60, green: 1.0, blue: 0.82, alpha: 1.0)
+                btn.layer?.borderWidth = 2.5
+                btn.font = .systemFont(ofSize: 14, weight: .bold)
+            } else {
+                let palette = taskPalettes[idx % taskPalettes.count]
+                btn.baseColor = palette.base
+                btn.hoverColor = palette.hover
+                btn.borderColor = palette.border
+                btn.layer?.borderWidth = 1.2
+                btn.font = .systemFont(ofSize: 14, weight: .semibold)
+            }
+            btn.updateAppearance()
+        }
+
+        stopButton.isEnabled = running
+        stopButton.baseColor = running
+            ? NSColor(calibratedRed: 0.78, green: 0.16, blue: 0.16, alpha: 0.94)
+            : NSColor(white: 1.0, alpha: 0.06)
+        stopButton.hoverColor = NSColor(calibratedRed: 0.92, green: 0.22, blue: 0.22, alpha: 1.0)
+        stopButton.borderColor = running
+            ? NSColor(calibratedRed: 1.0, green: 0.50, blue: 0.50, alpha: 0.92)
+            : NSColor(white: 1.0, alpha: 0.10)
+        stopButton.updateAppearance()
+
+        updateTimeLabels()
+        updateSyncBadge()
+        rebuildMenu()
+    }
+
+    private func updateTimeLabels() {
+        let now = Date()
+        if let task = store.currentTask {
+            let elapsed = formatElapsed(store.currentElapsedSeconds(now: now))
+            compactTimeLabel.stringValue = elapsed
+            expTimerLabel.stringValue = "\(elideText(task, maxChars: 7)) \(elapsed)"
+            if store.config.showMenuBarTimer {
+                statusItem.button?.title = "● \(elideText(task, maxChars: 5)) \(elapsed)"
+            } else {
+                statusItem.button?.title = "●"
+            }
+        } else {
+            statusItem.button?.title = store.config.showMenuBarTimer ? "○ TaskLogs" : "○"
+        }
+
+        todayLabel.stringValue = "本日合計: \(formatElapsed(store.todayTotalSeconds(now: now), alwaysHMS: true))"
+        if let first = statusMenu.items.first {
+            if let task = store.currentTask {
+                first.title = "計測中: \(task) (\(formatElapsed(store.currentElapsedSeconds(now: now))))"
+            } else {
+                first.title = "計測停止中"
+            }
+        }
+        if statusMenu.items.count > 1 {
+            statusMenu.items[1].title = "本日合計: \(formatElapsed(store.todayTotalSeconds(now: now), alwaysHMS: true))"
+        }
+    }
+
+    private func updateSyncBadge() {
+        let count = store.pendingCount()
+        if count > 0 {
+            syncBadge.title = " 未送信 \(count)件 "
+            syncBadge.isHidden = false
+            syncBadge.toolTip = lastSyncMessage.isEmpty ? "クリックで未送信データを再送" : "\(lastSyncMessage)\nクリックで再送"
+            syncBadge.updateAppearance()
+        } else {
+            syncBadge.isHidden = true
+        }
+    }
+
+    // MARK: Actions
+
+    @objc private func taskButtonClicked(_ sender: NSButton) {
+        store.startOrSwitch(taskName: sender.title, memo: memoField.stringValue)
+    }
+
+    @objc private func menuTaskClicked(_ sender: NSMenuItem) {
+        guard let task = sender.representedObject as? String else { return }
+        store.startOrSwitch(taskName: task, memo: memoField.stringValue)
+    }
+
+    @objc private func stopClicked() {
+        store.stop(memo: memoField.stringValue)
+    }
+
+    @objc private func manualSyncClicked() {
+        syncBadge.title = " 送信中… "
+        syncBadge.updateAppearance()
+        store.syncAsync()
+    }
+
+    @objc private func hideWidgetToMenuBar() {
+        store.config.showFloatingWidget = false
+        store.saveConfig()
+        panel.orderOut(nil)
+        rebuildMenu()
+    }
+
+    @objc private func toggleWidgetVisibility() {
+        let show = !panel.isVisible
+        store.config.showFloatingWidget = show
+        store.saveConfig()
+        if show {
+            panel.orderFrontRegardless()
+        } else {
+            panel.orderOut(nil)
+        }
+        rebuildMenu()
+    }
+
+    @objc private func openDataFolder() {
+        NSWorkspace.shared.open(store.dataDir)
+    }
+
+    @objc private func openSettings() {
+        if let existing = settingsController {
+            existing.populate()
+            existing.showWindow(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        isDialogOpen = true
+        collapseTimer?.invalidate()
+
+        let ctrl = SettingsWindowController(store: store) { [weak self] in
+            guard let self else { return }
+            self.rebuildTaskButtons()
+            if self.store.config.showFloatingWidget {
+                self.panel.orderFrontRegardless()
+            } else {
+                self.panel.orderOut(nil)
+            }
+            if self.isExpanded {
+                let expSize = self.expandedSize()
+                let clamped = self.clampFrame(NSRect(origin: self.panel.frame.origin, size: expSize))
+                self.panel.setFrame(clamped, display: true)
+            }
+            self.refreshUI()
+        }
+        ctrl.onCloseCallback = { [weak self] in
+            guard let self else { return }
+            self.isDialogOpen = false
+            self.settingsController = nil
+            if !self.isMouseInsidePanel() {
+                self.scheduleCollapse()
+            }
+        }
+        settingsController = ctrl
+        ctrl.showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func quitApp() {
+        NSApp.terminate(nil)
+    }
+
+    // MARK: NSTextFieldDelegate (Enterでメモフォーカス解除)
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        if commandSelector == #selector(NSResponder.insertNewline(_:))
+            || commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+            panel.makeFirstResponder(nil)
+            if !isMouseInsidePanel() {
+                scheduleCollapse()
+            }
+            return true
+        }
+        return false
+    }
+}
+
+// MARK: - Entry Point
+
+let app = NSApplication.shared
+let delegate = MainActor.assumeIsolated { AppDelegate() }
+app.delegate = delegate
+app.run()

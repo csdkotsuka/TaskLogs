@@ -1,0 +1,19 @@
+{
+  "collapse_delay_ms" : 500,
+  "gas_url" : "",
+  "min_log_seconds" : 1,
+  "pos_x" : 1574,
+  "pos_y" : -241,
+  "show_floating_widget" : false,
+  "show_menu_bar_timer" : true,
+  "tasks" : [
+    "営業・提案",
+    "設計・図面",
+    "積算・見積",
+    "事務・手配",
+    "現場・施工",
+    "社内・会議",
+    "その他"
+  ],
+  "user_name" : "担当者名"
+}
