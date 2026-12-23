@@ -451,6 +451,169 @@
 
     .tab-btn .icon { font-size: 20px; line-height: 1; }
     .tab-btn.active { color: #6ee7b7; }
+
+    /* Quick Action Bar */
+    .quick-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .quick-btn {
+      flex: 1;
+      min-height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 10px;
+      transition: background 0.12s ease, transform 0.08s ease;
+    }
+
+    .quick-btn:active {
+      transform: scale(0.97);
+    }
+
+    .quick-btn.sheet {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.12);
+      color: #a7f3d0;
+    }
+
+    /* Task Editor Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      z-index: 120;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      max-height: 82vh;
+      display: flex;
+      flex-direction: column;
+      background: #162033;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+      gap: 12px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .modal-close {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 22px;
+      line-height: 1;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+
+    .editor-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .editor-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .editor-row input {
+      flex: 1;
+      min-width: 0;
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .editor-row input:focus {
+      border-color: var(--accent);
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: #e2e8f0;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.3;
+      cursor: default;
+    }
+
+    .icon-btn.del {
+      background: rgba(185, 28, 28, 0.25);
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+    }
+
+    .editor-add-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .editor-add-row input {
+      flex: 1;
+      min-width: 0;
+      background: #0b1220;
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .editor-add-row input:focus {
+      border-color: var(--accent);
+    }
   </style>
 </head>
 <body>
@@ -483,6 +646,11 @@
       />
 
       <button id="stopBtn" class="stop-btn" type="button" disabled>■ 停止（休憩）</button>
+
+      <div class="quick-actions">
+        <button id="editTasksBtn" class="quick-btn" type="button">✏️ 項目を編集</button>
+        <button id="openSheetBtn" class="quick-btn sheet" type="button">📊 シートを開く</button>
+      </div>
     </main>
 
     <!-- 履歴タブ -->
@@ -498,7 +666,10 @@
       <section class="card">
         <div class="card-title">
           <span>計測履歴（直近50件）</span>
-          <button id="exportCsvBtn" class="btn" style="flex:0; min-height:34px; padding:4px 10px; font-size:12px;" type="button">CSV保存</button>
+          <div style="display:flex; gap:6px;">
+            <button id="historyOpenSheetBtn" class="btn" style="flex:0; min-height:34px; padding:4px 10px; font-size:12px; white-space:nowrap;" type="button">シートを開く</button>
+            <button id="exportCsvBtn" class="btn" style="flex:0; min-height:34px; padding:4px 10px; font-size:12px; white-space:nowrap;" type="button">CSV保存</button>
+          </div>
         </div>
         <div id="historyList"></div>
       </section>
@@ -511,9 +682,14 @@
           <label for="gasUrlInput">GAS WebアプリURL</label>
           <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
         </div>
+        <div class="field">
+          <label for="sheetUrlInput">スプレッドシートURL（自動取得／手動設定可）</label>
+          <input id="sheetUrlInput" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="off" />
+        </div>
         <div class="btn-row" style="margin-bottom:12px;">
           <button id="testConnBtn" class="btn" type="button">接続テスト</button>
           <button id="manualSyncBtn" class="btn" type="button">未送信を再送</button>
+          <button id="settingsOpenSheetBtn" class="btn" type="button">シートを開く</button>
         </div>
         <div id="connStatus" class="hint" style="margin-top:-4px; margin-bottom:12px;"></div>
 
@@ -538,6 +714,25 @@
         <button id="clearHistoryBtn" class="btn danger" style="width:100%;" type="button">この端末の履歴をすべて削除</button>
       </section>
     </main>
+  </div>
+
+  <!-- 項目編集モーダル -->
+  <div id="taskEditorModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="taskEditorTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="taskEditorTitle" class="modal-title">タスク項目を編集</h2>
+        <button id="closeTaskEditorBtn" class="modal-close" type="button" aria-label="閉じる">×</button>
+      </div>
+      <div id="editorList" class="editor-list"></div>
+      <div class="editor-add-row">
+        <input id="newTaskInput" type="text" placeholder="新しい項目名を追加..." autocomplete="off" />
+        <button id="addTaskBtn" class="btn" style="flex:0; min-height:38px; padding:6px 14px;" type="button">追加</button>
+      </div>
+      <div class="btn-row">
+        <button id="cancelTaskEditorBtn" class="btn" type="button">キャンセル</button>
+        <button id="saveTaskEditorBtn" class="btn primary" type="button">保存</button>
+      </div>
+    </div>
   </div>
 
   <div id="toast" class="toast"></div>
@@ -572,6 +767,7 @@
 
       const DEFAULT_CONFIG = {
         gas_url: "",
+        sheet_url: "",
         user_name: "担当者名",
         tasks: [
           "営業・提案",
@@ -670,7 +866,12 @@
       const historyTodayTotal = document.getElementById("historyTodayTotal");
       const historyList = document.getElementById("historyList");
       const exportCsvBtn = document.getElementById("exportCsvBtn");
+      const editTasksBtn = document.getElementById("editTasksBtn");
+      const openSheetBtn = document.getElementById("openSheetBtn");
+      const historyOpenSheetBtn = document.getElementById("historyOpenSheetBtn");
+      const settingsOpenSheetBtn = document.getElementById("settingsOpenSheetBtn");
       const gasUrlInput = document.getElementById("gasUrlInput");
+      const sheetUrlInput = document.getElementById("sheetUrlInput");
       const userNameInput = document.getElementById("userNameInput");
       const tasksInput = document.getElementById("tasksInput");
       const testConnBtn = document.getElementById("testConnBtn");
@@ -679,6 +880,13 @@
       const saveSettingsBtn = document.getElementById("saveSettingsBtn");
       const clearHistoryBtn = document.getElementById("clearHistoryBtn");
       const toastEl = document.getElementById("toast");
+      const taskEditorModal = document.getElementById("taskEditorModal");
+      const closeTaskEditorBtn = document.getElementById("closeTaskEditorBtn");
+      const cancelTaskEditorBtn = document.getElementById("cancelTaskEditorBtn");
+      const saveTaskEditorBtn = document.getElementById("saveTaskEditorBtn");
+      const editorList = document.getElementById("editorList");
+      const newTaskInput = document.getElementById("newTaskInput");
+      const addTaskBtn = document.getElementById("addTaskBtn");
 
       function showToast(msg) {
         toastEl.textContent = msg;
@@ -813,6 +1021,7 @@
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
           if (data.status !== "ok") throw new Error(data.message || "GASエラー");
+          captureSheetUrl(data.spreadsheet_url);
 
           const accepted = Array.isArray(data.accepted_ids) && data.accepted_ids.length > 0
             ? new Set(data.accepted_ids.map(String))
@@ -951,8 +1160,129 @@
         updateSyncBadge();
       }
 
+      function captureSheetUrl(url) {
+        const cleaned = typeof url === "string" ? url.trim() : "";
+        if (!cleaned) return;
+        if (!/^https?:\/\//i.test(cleaned)) return;
+        if (config.sheet_url !== cleaned) {
+          config.sheet_url = cleaned;
+          saveJson(KEYS.config, config);
+          if (sheetUrlInput) sheetUrlInput.value = cleaned;
+        }
+      }
+
+      function openSheet() {
+        const url = (config.sheet_url || "").trim();
+        if (!url) {
+          showToast("設定画面で「接続テスト」またはスプレッドシートURLを入力してください");
+          const settingsTab = document.querySelector('.tab-btn[data-tab="viewSettings"]');
+          if (settingsTab) settingsTab.click();
+          setTimeout(() => sheetUrlInput.focus(), 100);
+          return;
+        }
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+
+      // Task editor modal state
+      let editingTasks = [];
+
+      function renderEditorList() {
+        editorList.innerHTML = "";
+        editingTasks.forEach((task, idx) => {
+          const row = document.createElement("div");
+          row.className = "editor-row";
+
+          const input = document.createElement("input");
+          input.type = "text";
+          input.value = task;
+          input.placeholder = "項目名";
+          input.addEventListener("input", () => {
+            editingTasks[idx] = input.value;
+          });
+
+          const upBtn = document.createElement("button");
+          upBtn.type = "button";
+          upBtn.className = "icon-btn";
+          upBtn.textContent = "↑";
+          upBtn.title = "上へ";
+          upBtn.disabled = idx === 0;
+          upBtn.addEventListener("click", () => {
+            if (idx === 0) return;
+            const tmp = editingTasks[idx - 1];
+            editingTasks[idx - 1] = editingTasks[idx];
+            editingTasks[idx] = tmp;
+            renderEditorList();
+          });
+
+          const downBtn = document.createElement("button");
+          downBtn.type = "button";
+          downBtn.className = "icon-btn";
+          downBtn.textContent = "↓";
+          downBtn.title = "下へ";
+          downBtn.disabled = idx === editingTasks.length - 1;
+          downBtn.addEventListener("click", () => {
+            if (idx >= editingTasks.length - 1) return;
+            const tmp = editingTasks[idx + 1];
+            editingTasks[idx + 1] = editingTasks[idx];
+            editingTasks[idx] = tmp;
+            renderEditorList();
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "icon-btn del";
+          delBtn.textContent = "×";
+          delBtn.title = "削除";
+          delBtn.addEventListener("click", () => {
+            editingTasks.splice(idx, 1);
+            renderEditorList();
+          });
+
+          row.appendChild(input);
+          row.appendChild(upBtn);
+          row.appendChild(downBtn);
+          row.appendChild(delBtn);
+          editorList.appendChild(row);
+        });
+      }
+
+      function openTaskEditor() {
+        editingTasks = [...config.tasks];
+        newTaskInput.value = "";
+        renderEditorList();
+        taskEditorModal.classList.remove("hidden");
+      }
+
+      function closeTaskEditor() {
+        taskEditorModal.classList.add("hidden");
+      }
+
+      function addEditingTask() {
+        const val = newTaskInput.value.trim();
+        if (!val) return;
+        editingTasks.push(val);
+        newTaskInput.value = "";
+        renderEditorList();
+        editorList.scrollTop = editorList.scrollHeight;
+      }
+
+      function saveTaskEditor() {
+        const cleaned = editingTasks.map((t) => t.trim()).filter(Boolean);
+        if (cleaned.length === 0) {
+          showToast("項目を1つ以上入力してください");
+          return;
+        }
+        config.tasks = cleaned;
+        saveJson(KEYS.config, config);
+        populateSettings();
+        renderAll();
+        closeTaskEditor();
+        showToast("項目を更新しました");
+      }
+
       function populateSettings() {
         gasUrlInput.value = config.gas_url || "";
+        sheetUrlInput.value = config.sheet_url || "";
         userNameInput.value = config.user_name || "";
         tasksInput.value = config.tasks.join("\n");
       }
@@ -988,6 +1318,30 @@
       stopBtn.addEventListener("click", stopCurrent);
       syncBadge.addEventListener("click", () => syncPending(true));
       exportCsvBtn.addEventListener("click", exportCSV);
+      editTasksBtn.addEventListener("click", openTaskEditor);
+      openSheetBtn.addEventListener("click", openSheet);
+      historyOpenSheetBtn.addEventListener("click", openSheet);
+      settingsOpenSheetBtn.addEventListener("click", () => {
+        const typed = sheetUrlInput.value.trim();
+        if (typed) {
+          config.sheet_url = typed;
+          saveJson(KEYS.config, config);
+        }
+        openSheet();
+      });
+      closeTaskEditorBtn.addEventListener("click", closeTaskEditor);
+      cancelTaskEditorBtn.addEventListener("click", closeTaskEditor);
+      saveTaskEditorBtn.addEventListener("click", saveTaskEditor);
+      addTaskBtn.addEventListener("click", addEditingTask);
+      newTaskInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          addEditingTask();
+        }
+      });
+      taskEditorModal.addEventListener("click", (e) => {
+        if (e.target === taskEditorModal) closeTaskEditor();
+      });
       manualSyncBtn.addEventListener("click", () => syncPending(true));
 
       memoInput.addEventListener("input", () => {
@@ -1011,6 +1365,7 @@
           return;
         }
         config.gas_url = gasUrlInput.value.trim();
+        config.sheet_url = sheetUrlInput.value.trim();
         config.user_name = userNameInput.value.trim();
         config.tasks = tasks;
         saveJson(KEYS.config, config);
@@ -1033,7 +1388,10 @@
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
           if (data.status === "ok") {
-            connStatus.textContent = "接続成功：GAS Webアプリは正常に応答しています。";
+            captureSheetUrl(data.spreadsheet_url);
+            connStatus.textContent = data.spreadsheet_url
+              ? "接続成功：GAS Webアプリは正常です（シートURLも自動取得しました）。"
+              : "接続成功：GAS Webアプリは正常に応答しています。";
             connStatus.style.color = "#6ee7b7";
           } else {
             connStatus.textContent = "想定外の応答です。デプロイ設定を確認してください。";

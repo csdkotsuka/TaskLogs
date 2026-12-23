@@ -67,6 +67,7 @@ private let csvHeaders = [
 
 struct TaskConfig: Codable {
     var gasUrl: String
+    var sheetUrl: String?
     var userName: String
     var tasks: [String]
     var collapseDelayMs: Int
@@ -78,6 +79,7 @@ struct TaskConfig: Codable {
 
     enum CodingKeys: String, CodingKey {
         case gasUrl = "gas_url"
+        case sheetUrl = "sheet_url"
         case userName = "user_name"
         case tasks
         case collapseDelayMs = "collapse_delay_ms"
@@ -90,6 +92,7 @@ struct TaskConfig: Codable {
 
     static let defaultValue = TaskConfig(
         gasUrl: "",
+        sheetUrl: nil,
         userName: "担当者名",
         tasks: [
             "営業・提案",
@@ -144,12 +147,14 @@ struct GasResponse: Decodable {
     let message: String?
     let savedCount: Int?
     let acceptedIds: [String]?
+    let spreadsheetUrl: String?
 
     enum CodingKeys: String, CodingKey {
         case status
         case message
         case savedCount = "saved_count"
         case acceptedIds = "accepted_ids"
+        case spreadsheetUrl = "spreadsheet_url"
     }
 }
 
@@ -527,12 +532,28 @@ final class TaskStore {
                     return
                 }
 
+                self.captureSheetUrl(decoded.spreadsheetUrl)
+
                 let accepted = Set(decoded.acceptedIds ?? Array(sentIds))
                 let remaining = self.removeAcceptedIds(accepted.isEmpty ? sentIds : accepted)
                 let savedCount = decoded.savedCount ?? pending.count
                 self.onSyncStatusChanged?(true, "送信完了 (\(savedCount)件)", remaining)
             }
         }.resume()
+    }
+
+    func captureSheetUrl(_ rawUrl: String?) {
+        guard let rawUrl else { return }
+        let cleaned = rawUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty,
+              let url = URL(string: cleaned),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https"
+        else { return }
+        if config.sheetUrl != cleaned {
+            config.sheetUrl = cleaned
+            saveConfig()
+        }
     }
 
     func syncBlockingOnQuit(timeout: TimeInterval = 4.0) {
@@ -756,6 +777,146 @@ final class WidgetContainerView: NSVisualEffectView {
     }
 }
 
+// MARK: - Task Editor Window Controller
+
+@MainActor
+final class TaskEditorWindowController: NSWindowController, NSWindowDelegate {
+    private let store: TaskStore
+    private let onSaved: () -> Void
+    var onCloseCallback: (() -> Void)?
+
+    private let tasksTextView = NSTextView()
+    private let newItemField = NSTextField()
+    private let statusLabel = NSTextField(labelWithString: "")
+
+    init(store: TaskStore, onSaved: @escaping () -> Void) {
+        self.store = store
+        self.onSaved = onSaved
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 380, height: 340),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "TaskLogs 項目を編集"
+        window.level = .floating
+        window.isReleasedWhenClosed = false
+        window.center()
+
+        super.init(window: window)
+        window.delegate = self
+        buildUI()
+        populate()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func buildUI() {
+        guard let content = window?.contentView else { return }
+
+        let root = NSStackView()
+        root.orientation = .vertical
+        root.alignment = .leading
+        root.spacing = 10
+        root.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(root)
+
+        NSLayoutConstraint.activate([
+            root.topAnchor.constraint(equalTo: content.topAnchor, constant: 16),
+            root.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 18),
+            root.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -18),
+            root.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16),
+        ])
+
+        let headerLabel = NSTextField(labelWithString: "タスク項目一覧（1行に1項目）")
+        headerLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        root.addArrangedSubview(headerLabel)
+
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.borderType = .bezelBorder
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.heightAnchor.constraint(equalToConstant: 190).isActive = true
+        tasksTextView.isRichText = false
+        tasksTextView.font = .systemFont(ofSize: 13)
+        tasksTextView.autoresizingMask = [.width]
+        scroll.documentView = tasksTextView
+        root.addArrangedSubview(scroll)
+        scroll.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
+
+        let addRow = NSStackView()
+        addRow.orientation = .horizontal
+        addRow.spacing = 8
+        newItemField.placeholderString = "新しい項目名を追加..."
+        let addBtn = NSButton(title: "＋ 追加", target: self, action: #selector(addItem))
+        addBtn.bezelStyle = .rounded
+        addRow.addArrangedSubview(newItemField)
+        addRow.addArrangedSubview(addBtn)
+        root.addArrangedSubview(addRow)
+        addRow.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
+
+        statusLabel.font = .systemFont(ofSize: 11)
+        statusLabel.textColor = .secondaryLabelColor
+        root.addArrangedSubview(statusLabel)
+        statusLabel.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
+
+        let footer = NSStackView()
+        footer.orientation = .horizontal
+        footer.spacing = 8
+        let spacer = NSView()
+        let cancelBtn = NSButton(title: "キャンセル", target: self, action: #selector(cancel))
+        cancelBtn.bezelStyle = .rounded
+        let saveBtn = NSButton(title: "保存", target: self, action: #selector(save))
+        saveBtn.bezelStyle = .rounded
+        saveBtn.keyEquivalent = "\r"
+        footer.addArrangedSubview(spacer)
+        footer.addArrangedSubview(cancelBtn)
+        footer.addArrangedSubview(saveBtn)
+        root.addArrangedSubview(footer)
+        footer.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
+    }
+
+    func populate() {
+        tasksTextView.string = store.config.tasks.joined(separator: "\n")
+        newItemField.stringValue = ""
+        statusLabel.stringValue = "並び順・名前・追加・削除をそのまま反映できます。"
+        statusLabel.textColor = .secondaryLabelColor
+    }
+
+    @objc private func addItem() {
+        let trimmed = newItemField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let current = tasksTextView.string.trimmingCharacters(in: .newlines)
+        tasksTextView.string = current.isEmpty ? trimmed : (current + "\n" + trimmed)
+        newItemField.stringValue = ""
+    }
+
+    @objc private func save() {
+        let tasks = tasksTextView.string
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard !tasks.isEmpty else {
+            statusLabel.textColor = .systemRed
+            statusLabel.stringValue = "タスク区分を1つ以上入力してください。"
+            return
+        }
+        store.config.tasks = tasks
+        store.saveConfig()
+        onSaved()
+        close()
+    }
+
+    @objc private func cancel() {
+        close()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        onCloseCallback?()
+    }
+}
+
 // MARK: - Settings Window Controller
 
 @MainActor
@@ -765,6 +926,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     var onCloseCallback: (() -> Void)?
 
     private let urlField = NSTextField()
+    private let sheetUrlField = NSTextField()
     private let userField = NSTextField()
     private let delayField = NSTextField()
     private let tasksTextView = NSTextView()
@@ -777,7 +939,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         self.onSaved = onSaved
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 490, height: 430),
+            contentRect: NSRect(x: 0, y: 0, width: 490, height: 488),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -829,6 +991,23 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         root.addArrangedSubview(urlLabel)
         root.addArrangedSubview(urlRow)
         urlRow.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
+
+        // Spreadsheet URL
+        let sheetLabel = NSTextField(labelWithString: "スプレッドシートURL（自動取得／手動設定可）")
+        sheetLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        let sheetRow = NSStackView()
+        sheetRow.orientation = .horizontal
+        sheetRow.spacing = 8
+        sheetUrlField.placeholderString = "https://docs.google.com/spreadsheets/d/..."
+        let openSheetBtn = NSButton(title: "シートを開く", target: self, action: #selector(openSheet))
+        openSheetBtn.bezelStyle = .rounded
+        sheetRow.addArrangedSubview(sheetUrlField)
+        sheetRow.addArrangedSubview(openSheetBtn)
+        sheetRow.translatesAutoresizingMaskIntoConstraints = false
+
+        root.addArrangedSubview(sheetLabel)
+        root.addArrangedSubview(sheetRow)
+        sheetRow.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
 
         // User & Delay row
         let row2 = NSStackView()
@@ -914,6 +1093,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     func populate() {
         urlField.stringValue = store.config.gasUrl
+        sheetUrlField.stringValue = store.config.sheetUrl ?? ""
         userField.stringValue = store.config.userName
         delayField.stringValue = String(store.config.collapseDelayMs)
         tasksTextView.string = store.config.tasks.joined(separator: "\n")
@@ -921,6 +1101,22 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         showWidgetCheckbox.state = store.config.showFloatingWidget ? .on : .off
         statusLabel.stringValue = "設定・CSV保存先: \(store.dataDir.path)"
         statusLabel.textColor = .secondaryLabelColor
+    }
+
+    func showSheetUrlHint() {
+        statusLabel.textColor = .systemOrange
+        statusLabel.stringValue = "「接続テスト」を実行するか、スプレッドシートURLを入力して保存してください。"
+        window?.makeFirstResponder(sheetUrlField)
+    }
+
+    @objc private func openSheet() {
+        let urlStr = sheetUrlField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !urlStr.isEmpty, let url = URL(string: urlStr) else {
+            showSheetUrlHint()
+            return
+        }
+        store.captureSheetUrl(urlStr)
+        NSWorkspace.shared.open(url)
     }
 
     @objc private func openDataFolder() {
@@ -954,8 +1150,15 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                     self.statusLabel.stringValue = "想定外の応答です。デプロイ設定（アクセス: 全員）を確認してください。"
                     return
                 }
-                self.statusLabel.textColor = .systemGreen
-                self.statusLabel.stringValue = "接続成功: GAS Webアプリは正常に応答しています。"
+                if let sheetUrl = decoded.spreadsheetUrl, !sheetUrl.isEmpty {
+                    self.store.captureSheetUrl(sheetUrl)
+                    self.sheetUrlField.stringValue = sheetUrl
+                    self.statusLabel.textColor = .systemGreen
+                    self.statusLabel.stringValue = "接続成功: GAS Webアプリは正常です（シートURLも自動取得しました）。"
+                } else {
+                    self.statusLabel.textColor = .systemGreen
+                    self.statusLabel.stringValue = "接続成功: GAS Webアプリは正常に応答しています。"
+                }
             }
         }.resume()
     }
@@ -972,6 +1175,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         }
 
         store.config.gasUrl = urlField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sheetStr = sheetUrlField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        store.config.sheetUrl = sheetStr.isEmpty ? nil : sheetStr
         store.config.userName = userField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         store.config.tasks = tasks
         store.config.collapseDelayMs = max(100, min(5000, Int(delayField.stringValue) ?? 500))
@@ -1005,6 +1210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     private var statusItem: NSStatusItem!
     private var statusMenu = NSMenu()
     private var settingsController: SettingsWindowController?
+    private var taskEditorController: TaskEditorWindowController?
 
     // Compact views
     private let compactView = NSView()
@@ -1020,6 +1226,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     private var taskButtons: [String: PillButton] = [:]
     private let memoField = NSTextField()
     private let stopButton = PillButton(frame: .zero)
+    private let editTasksButton = PillButton(frame: .zero)
+    private let openSheetButton = PillButton(frame: .zero)
     private let todayLabel = NSTextField(labelWithString: "本日合計: 00:00:00")
     private let syncBadge = PillButton(frame: .zero)
 
@@ -1252,6 +1460,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         stopButton.action = #selector(stopClicked)
         stopButton.translatesAutoresizingMaskIntoConstraints = false
 
+        editTasksButton.title = "項目を編集"
+        editTasksButton.font = .systemFont(ofSize: 11, weight: .semibold)
+        editTasksButton.cornerRadius = 8
+        editTasksButton.baseColor = NSColor(white: 1.0, alpha: 0.08)
+        editTasksButton.hoverColor = NSColor(white: 1.0, alpha: 0.16)
+        editTasksButton.borderColor = NSColor(white: 1.0, alpha: 0.18)
+        editTasksButton.target = self
+        editTasksButton.action = #selector(openTaskEditor)
+        editTasksButton.translatesAutoresizingMaskIntoConstraints = false
+
+        openSheetButton.title = "シートを開く"
+        openSheetButton.font = .systemFont(ofSize: 11, weight: .semibold)
+        openSheetButton.cornerRadius = 8
+        openSheetButton.baseColor = NSColor(calibratedRed: 0.05, green: 0.45, blue: 0.34, alpha: 0.55)
+        openSheetButton.hoverColor = NSColor(calibratedRed: 0.06, green: 0.58, blue: 0.42, alpha: 0.78)
+        openSheetButton.borderColor = NSColor(calibratedRed: 0.25, green: 0.85, blue: 0.65, alpha: 0.55)
+        openSheetButton.textColor = NSColor(calibratedRed: 0.78, green: 1.0, blue: 0.90, alpha: 1.0)
+        openSheetButton.target = self
+        openSheetButton.action = #selector(openSpreadsheet)
+        openSheetButton.translatesAutoresizingMaskIntoConstraints = false
+
         todayLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
         todayLabel.textColor = NSColor(white: 0.72, alpha: 1.0)
         todayLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -1269,7 +1498,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         syncBadge.translatesAutoresizingMaskIntoConstraints = false
 
         [expDot, titleLabel, expTimerLabel, settingsBtn, closeBtn, divider,
-         taskGridContainer, memoField, stopButton, todayLabel, syncBadge].forEach {
+         taskGridContainer, memoField, stopButton, editTasksButton, openSheetButton, todayLabel, syncBadge].forEach {
             expandedView.addSubview($0)
         }
 
@@ -1315,7 +1544,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             stopButton.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -12),
             stopButton.heightAnchor.constraint(equalToConstant: stopButtonHeight),
 
-            todayLabel.topAnchor.constraint(equalTo: stopButton.bottomAnchor, constant: 8),
+            editTasksButton.topAnchor.constraint(equalTo: stopButton.bottomAnchor, constant: 8),
+            editTasksButton.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 12),
+            editTasksButton.trailingAnchor.constraint(equalTo: expandedView.centerXAnchor, constant: -4),
+            editTasksButton.heightAnchor.constraint(equalToConstant: 26),
+
+            openSheetButton.topAnchor.constraint(equalTo: stopButton.bottomAnchor, constant: 8),
+            openSheetButton.leadingAnchor.constraint(equalTo: expandedView.centerXAnchor, constant: 4),
+            openSheetButton.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -12),
+            openSheetButton.heightAnchor.constraint(equalToConstant: 26),
+
+            todayLabel.topAnchor.constraint(equalTo: editTasksButton.bottomAnchor, constant: 8),
             todayLabel.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 13),
             todayLabel.bottomAnchor.constraint(equalTo: expandedView.bottomAnchor, constant: -10),
 
@@ -1381,8 +1620,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     private func expandedSize() -> NSSize {
         let rows = max(1, (store.config.tasks.count + 1) / 2)
         let gridHeight = CGFloat(rows) * taskButtonHeight + CGFloat(max(0, rows - 1)) * taskButtonSpacing
-        // header(36) + gap(8) + grid + gap(8) + memo(26) + gap(10) + stop(38) + gap(8) + footer(28)
-        let height = 36 + 8 + gridHeight + 8 + 26 + 10 + stopButtonHeight + 8 + 28
+        // header(36) + gap(8) + grid + gap(8) + memo(26) + gap(10) + stop(38) + gap(8) + quickActions(26) + gap(8) + footer(28)
+        let height = 36 + 8 + gridHeight + 8 + 26 + 10 + stopButtonHeight + 8 + 26 + 8 + 28
         return NSSize(width: expandedWidth, height: height)
     }
 
@@ -1450,6 +1689,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         let toggleItem = NSMenuItem(title: toggleTitle, action: #selector(toggleWidgetVisibility), keyEquivalent: "")
         toggleItem.target = self
         statusMenu.addItem(toggleItem)
+
+        let editTasksItem = NSMenuItem(title: "項目を編集…", action: #selector(openTaskEditor), keyEquivalent: "")
+        editTasksItem.target = self
+        statusMenu.addItem(editTasksItem)
+
+        let openSheetItem = NSMenuItem(title: "スプレッドシートを開く", action: #selector(openSpreadsheet), keyEquivalent: "")
+        openSheetItem.target = self
+        statusMenu.addItem(openSheetItem)
 
         let openDataItem = NSMenuItem(title: "バックアップCSVフォルダを開く", action: #selector(openDataFolder), keyEquivalent: "")
         openDataItem.target = self
@@ -1741,6 +1988,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         NSWorkspace.shared.open(store.dataDir)
     }
 
+    @objc private func openSpreadsheet() {
+        if let raw = store.config.sheetUrl?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !raw.isEmpty,
+           let url = URL(string: raw) {
+            NSWorkspace.shared.open(url)
+            return
+        }
+        openSettings()
+        settingsController?.showSheetUrlHint()
+    }
+
+    @objc private func openTaskEditor() {
+        if let existing = taskEditorController {
+            existing.populate()
+            existing.showWindow(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        isDialogOpen = true
+        collapseTimer?.invalidate()
+
+        let ctrl = TaskEditorWindowController(store: store) { [weak self] in
+            guard let self else { return }
+            self.rebuildTaskButtons()
+            if self.isExpanded {
+                let expSize = self.expandedSize()
+                let clamped = self.clampFrame(NSRect(origin: self.panel.frame.origin, size: expSize))
+                self.panel.setFrame(clamped, display: true)
+            }
+            self.refreshUI()
+        }
+        ctrl.onCloseCallback = { [weak self] in
+            guard let self else { return }
+            self.taskEditorController = nil
+            if self.settingsController == nil {
+                self.isDialogOpen = false
+                if !self.isMouseInsidePanel() {
+                    self.scheduleCollapse()
+                }
+            }
+        }
+        taskEditorController = ctrl
+        ctrl.showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     @objc private func openSettings() {
         if let existing = settingsController {
             existing.populate()
@@ -1768,10 +2061,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         }
         ctrl.onCloseCallback = { [weak self] in
             guard let self else { return }
-            self.isDialogOpen = false
             self.settingsController = nil
-            if !self.isMouseInsidePanel() {
-                self.scheduleCollapse()
+            if self.taskEditorController == nil {
+                self.isDialogOpen = false
+                if !self.isMouseInsidePanel() {
+                    self.scheduleCollapse()
+                }
             }
         }
         settingsController = ctrl

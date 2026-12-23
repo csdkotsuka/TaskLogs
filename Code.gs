@@ -47,9 +47,17 @@ function onOpen() {
  * 接続テスト用 GET ハンドラ
  */
 function doGet() {
+  let spreadsheetUrl = '';
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (ss) spreadsheetUrl = ss.getUrl();
+  } catch (_) {
+    // ignore
+  }
   return createJsonResponse({
     status: 'ok',
     message: 'TaskLogs GAS endpoint is active.',
+    spreadsheet_url: spreadsheetUrl,
     timestamp: formatDateTime(new Date()),
   });
 }
@@ -146,6 +154,7 @@ function doPost(e) {
       saved_count: rowsToAppend.length,
       duplicate_count: duplicateIds.length,
       accepted_ids: acceptedIds,
+      spreadsheet_url: ss.getUrl(),
       timestamp: nowText,
     });
   } catch (err) {
