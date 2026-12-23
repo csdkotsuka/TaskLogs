@@ -778,6 +778,7 @@
           "社内・会議",
           "その他",
         ],
+        tasks_updated_at: 0,
         min_log_seconds: 1,
       };
 
@@ -1022,6 +1023,7 @@
           const data = await res.json();
           if (data.status !== "ok") throw new Error(data.message || "GASエラー");
           captureSheetUrl(data.spreadsheet_url);
+          applyRemoteTasks(data.tasks, data.tasks_updated_at);
 
           const accepted = Array.isArray(data.accepted_ids) && data.accepted_ids.length > 0
             ? new Set(data.accepted_ids.map(String))
@@ -1171,6 +1173,70 @@
         }
       }
 
+      let lastTasksPullMs = 0;
+
+      function applyRemoteTasks(remoteTasks, remoteUpdatedAt) {
+        if (!Array.isArray(remoteTasks)) return false;
+        const cleaned = remoteTasks.map((t) => String(t || "").trim()).filter(Boolean);
+        const ts = Number(remoteUpdatedAt) || 0;
+        if (cleaned.length === 0 || ts <= 0) return false;
+        const localTs = Number(config.tasks_updated_at || 0);
+        if (ts <= localTs) return false;
+
+        config.tasks = cleaned;
+        config.tasks_updated_at = ts;
+        saveJson(KEYS.config, config);
+        populateSettings();
+        renderAll();
+        return true;
+      }
+
+      async function pushTasksToGas(tasks, updatedAt, showFeedback = false) {
+        const gasUrl = (config.gas_url || "").trim();
+        if (!gasUrl) return;
+        try {
+          const res = await fetch(gasUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              action: "update_tasks",
+              tasks,
+              tasks_updated_at: updatedAt,
+            }),
+            redirect: "follow",
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (data.status === "ok") {
+            captureSheetUrl(data.spreadsheet_url);
+            applyRemoteTasks(data.tasks, data.tasks_updated_at);
+            if (showFeedback) showToast("項目をクラウドへ同期しました");
+          }
+        } catch {
+          if (showFeedback) showToast("端末に保存しました（クラウド同期は次回再試行）");
+        }
+      }
+
+      async function pullTasksFromGas(force = false) {
+        const gasUrl = (config.gas_url || "").trim();
+        if (!gasUrl) return;
+        const now = Date.now();
+        if (!force && now - lastTasksPullMs < 15000) return;
+        lastTasksPullMs = now;
+        try {
+          const res = await fetch(gasUrl, { method: "GET", redirect: "follow" });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.status === "ok") {
+            captureSheetUrl(data.spreadsheet_url);
+            const updated = applyRemoteTasks(data.tasks, data.tasks_updated_at);
+            if (updated) showToast("最新の項目一覧を同期しました");
+          }
+        } catch {
+          // ignore offline
+        }
+      }
+
       function openSheet() {
         const url = (config.sheet_url || "").trim();
         if (!url) {
@@ -1272,12 +1338,15 @@
           showToast("項目を1つ以上入力してください");
           return;
         }
+        const nowTs = Date.now();
         config.tasks = cleaned;
+        config.tasks_updated_at = nowTs;
         saveJson(KEYS.config, config);
         populateSettings();
         renderAll();
         closeTaskEditor();
         showToast("項目を更新しました");
+        pushTasksToGas(cleaned, nowTs, true);
       }
 
       function populateSettings() {
@@ -1364,13 +1433,19 @@
           showToast("タスク区分を1つ以上入力してください");
           return;
         }
+        const tasksChanged = JSON.stringify(tasks) !== JSON.stringify(config.tasks);
+        const nowTs = Date.now();
         config.gas_url = gasUrlInput.value.trim();
         config.sheet_url = sheetUrlInput.value.trim();
         config.user_name = userNameInput.value.trim();
         config.tasks = tasks;
+        if (tasksChanged) config.tasks_updated_at = nowTs;
         saveJson(KEYS.config, config);
         renderAll();
         showToast("設定を保存しました");
+        if (tasksChanged && config.gas_url) {
+          pushTasksToGas(tasks, nowTs, true);
+        }
         if (pending.length > 0 && config.gas_url) {
           syncPending(true);
         }
@@ -1389,9 +1464,12 @@
           const data = await res.json();
           if (data.status === "ok") {
             captureSheetUrl(data.spreadsheet_url);
-            connStatus.textContent = data.spreadsheet_url
-              ? "接続成功：GAS Webアプリは正常です（シートURLも自動取得しました）。"
-              : "接続成功：GAS Webアプリは正常に応答しています。";
+            const updated = applyRemoteTasks(data.tasks, data.tasks_updated_at);
+            connStatus.textContent = updated
+              ? "接続成功：シートURLと最新の項目一覧を同期しました。"
+              : data.spreadsheet_url
+                ? "接続成功：GAS Webアプリは正常です（シートURLも自動取得しました）。"
+                : "接続成功：GAS Webアプリは正常に応答しています。";
             connStatus.style.color = "#6ee7b7";
           } else {
             connStatus.textContent = "想定外の応答です。デプロイ設定を確認してください。";
@@ -1424,9 +1502,18 @@
         });
       });
 
-      // Online auto retry
+      // Online / foreground auto sync
       window.addEventListener("online", () => {
-        if (pending.length > 0 && config.gas_url) syncPending(false);
+        if (config.gas_url) {
+          pullTasksFromGas(true);
+          if (pending.length > 0) syncPending(false);
+        }
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && config.gas_url) {
+          pullTasksFromGas(false);
+        }
       });
 
       // Restore memo if active
@@ -1445,8 +1532,11 @@
       populateSettings();
       renderAll();
       setInterval(renderTimer, 1000);
-      if (pending.length > 0 && config.gas_url) {
-        setTimeout(() => syncPending(false), 1200);
+      if (config.gas_url) {
+        pullTasksFromGas(true);
+        if (pending.length > 0) {
+          setTimeout(() => syncPending(false), 1200);
+        }
       }
     })();
   </script>

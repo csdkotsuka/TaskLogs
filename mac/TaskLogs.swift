@@ -70,6 +70,7 @@ struct TaskConfig: Codable {
     var sheetUrl: String?
     var userName: String
     var tasks: [String]
+    var tasksUpdatedAt: Double?
     var collapseDelayMs: Int
     var posX: Double?
     var posY: Double?
@@ -82,6 +83,7 @@ struct TaskConfig: Codable {
         case sheetUrl = "sheet_url"
         case userName = "user_name"
         case tasks
+        case tasksUpdatedAt = "tasks_updated_at"
         case collapseDelayMs = "collapse_delay_ms"
         case posX = "pos_x"
         case posY = "pos_y"
@@ -103,6 +105,7 @@ struct TaskConfig: Codable {
             "社内・会議",
             "その他",
         ],
+        tasksUpdatedAt: nil,
         collapseDelayMs: 500,
         posX: nil,
         posY: nil,
@@ -142,12 +145,26 @@ struct GasPostPayload: Codable, Sendable {
     let records: [TaskRecord]
 }
 
+struct GasTasksPayload: Codable, Sendable {
+    let action: String
+    let tasks: [String]
+    let tasksUpdatedAt: Double
+
+    enum CodingKeys: String, CodingKey {
+        case action
+        case tasks
+        case tasksUpdatedAt = "tasks_updated_at"
+    }
+}
+
 struct GasResponse: Decodable {
     let status: String?
     let message: String?
     let savedCount: Int?
     let acceptedIds: [String]?
     let spreadsheetUrl: String?
+    let tasks: [String]?
+    let tasksUpdatedAt: Double?
 
     enum CodingKeys: String, CodingKey {
         case status
@@ -155,6 +172,8 @@ struct GasResponse: Decodable {
         case savedCount = "saved_count"
         case acceptedIds = "accepted_ids"
         case spreadsheetUrl = "spreadsheet_url"
+        case tasks
+        case tasksUpdatedAt = "tasks_updated_at"
     }
 }
 
@@ -253,9 +272,11 @@ final class TaskStore {
     private var todayStr: String
     private var todayCompletedSeconds: Int = 0
     private var isSyncing = false
+    private var lastTasksPullDate: Date = .distantPast
 
     var onStateChanged: (() -> Void)?
     var onSyncStatusChanged: ((Bool, String, Int) -> Void)?
+    var onTasksUpdated: (() -> Void)?
 
     var isRunning: Bool {
         currentTask != nil && currentStart != nil
@@ -533,6 +554,7 @@ final class TaskStore {
                 }
 
                 self.captureSheetUrl(decoded.spreadsheetUrl)
+                _ = self.applyRemoteTasks(decoded.tasks, updatedAt: decoded.tasksUpdatedAt)
 
                 let accepted = Set(decoded.acceptedIds ?? Array(sentIds))
                 let remaining = self.removeAcceptedIds(accepted.isEmpty ? sentIds : accepted)
@@ -554,6 +576,70 @@ final class TaskStore {
             config.sheetUrl = cleaned
             saveConfig()
         }
+    }
+
+    @discardableResult
+    func applyRemoteTasks(_ remoteTasks: [String]?, updatedAt: Double?) -> Bool {
+        guard let remoteTasks, let ts = updatedAt, ts > 0 else { return false }
+        let cleaned = remoteTasks
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard !cleaned.isEmpty else { return false }
+        let localTs = config.tasksUpdatedAt ?? 0
+        guard ts > localTs else { return false }
+
+        config.tasks = cleaned
+        config.tasksUpdatedAt = ts
+        saveConfig()
+        onTasksUpdated?()
+        return true
+    }
+
+    func pushTasksAsync(tasks: [String], updatedAt: Double, timeout: TimeInterval = 10) {
+        let gasUrlStr = config.gasUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: gasUrlStr), !gasUrlStr.isEmpty else { return }
+
+        let payload = GasTasksPayload(action: "update_tasks", tasks: tasks, tasksUpdatedAt: updatedAt)
+        guard let body = try? JSONEncoder().encode(payload) else { return }
+
+        var request = URLRequest(url: url, timeoutInterval: timeout)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+
+        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+            Task { @MainActor [weak self] in
+                guard let self, error == nil,
+                      let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                      let data,
+                      let decoded = try? JSONDecoder().decode(GasResponse.self, from: data),
+                      decoded.status == "ok"
+                else { return }
+                self.captureSheetUrl(decoded.spreadsheetUrl)
+                _ = self.applyRemoteTasks(decoded.tasks, updatedAt: decoded.tasksUpdatedAt)
+            }
+        }.resume()
+    }
+
+    func pullTasksAsync(force: Bool = false, timeout: TimeInterval = 8) {
+        let gasUrlStr = config.gasUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: gasUrlStr), !gasUrlStr.isEmpty else { return }
+        let now = Date()
+        if !force && now.timeIntervalSince(lastTasksPullDate) < 15.0 { return }
+        lastTasksPullDate = now
+
+        URLSession.shared.dataTask(with: URLRequest(url: url, timeoutInterval: timeout)) { [weak self] data, response, error in
+            Task { @MainActor [weak self] in
+                guard let self, error == nil,
+                      let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                      let data,
+                      let decoded = try? JSONDecoder().decode(GasResponse.self, from: data),
+                      decoded.status == "ok"
+                else { return }
+                self.captureSheetUrl(decoded.spreadsheetUrl)
+                _ = self.applyRemoteTasks(decoded.tasks, updatedAt: decoded.tasksUpdatedAt)
+            }
+        }.resume()
     }
 
     func syncBlockingOnQuit(timeout: TimeInterval = 4.0) {
@@ -902,8 +988,11 @@ final class TaskEditorWindowController: NSWindowController, NSWindowDelegate {
             statusLabel.stringValue = "タスク区分を1つ以上入力してください。"
             return
         }
+        let nowTs = Date().timeIntervalSince1970 * 1000.0
         store.config.tasks = tasks
+        store.config.tasksUpdatedAt = nowTs
         store.saveConfig()
+        store.pushTasksAsync(tasks: tasks, updatedAt: nowTs)
         onSaved()
         close()
     }
@@ -1150,14 +1239,22 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                     self.statusLabel.stringValue = "想定外の応答です。デプロイ設定（アクセス: 全員）を確認してください。"
                     return
                 }
+                let tasksUpdated = self.store.applyRemoteTasks(decoded.tasks, updatedAt: decoded.tasksUpdatedAt)
+                if tasksUpdated {
+                    self.tasksTextView.string = self.store.config.tasks.joined(separator: "\n")
+                }
                 if let sheetUrl = decoded.spreadsheetUrl, !sheetUrl.isEmpty {
                     self.store.captureSheetUrl(sheetUrl)
                     self.sheetUrlField.stringValue = sheetUrl
                     self.statusLabel.textColor = .systemGreen
-                    self.statusLabel.stringValue = "接続成功: GAS Webアプリは正常です（シートURLも自動取得しました）。"
+                    self.statusLabel.stringValue = tasksUpdated
+                        ? "接続成功: シートURLと最新の項目一覧を同期しました。"
+                        : "接続成功: GAS Webアプリは正常です（シートURLも自動取得しました）。"
                 } else {
                     self.statusLabel.textColor = .systemGreen
-                    self.statusLabel.stringValue = "接続成功: GAS Webアプリは正常に応答しています。"
+                    self.statusLabel.stringValue = tasksUpdated
+                        ? "接続成功: 最新の項目一覧を同期しました。"
+                        : "接続成功: GAS Webアプリは正常に応答しています。"
                 }
             }
         }.resume()
@@ -1174,17 +1271,25 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             return
         }
 
+        let tasksChanged = (tasks != store.config.tasks)
+        let nowTs = Date().timeIntervalSince1970 * 1000.0
         store.config.gasUrl = urlField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         let sheetStr = sheetUrlField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         store.config.sheetUrl = sheetStr.isEmpty ? nil : sheetStr
         store.config.userName = userField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         store.config.tasks = tasks
+        if tasksChanged {
+            store.config.tasksUpdatedAt = nowTs
+        }
         store.config.collapseDelayMs = max(100, min(5000, Int(delayField.stringValue) ?? 500))
         store.config.showMenuBarTimer = (menuTimerCheckbox.state == .on)
         store.config.showFloatingWidget = (showWidgetCheckbox.state == .on)
         store.saveConfig()
 
         onSaved()
+        if tasksChanged && !store.config.gasUrl.isEmpty {
+            store.pushTasksAsync(tasks: tasks, updatedAt: nowTs)
+        }
         if store.pendingCount() > 0 && !store.config.gasUrl.isEmpty {
             store.syncAsync()
         }
@@ -1290,6 +1395,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             }
         }
 
+        if !store.config.gasUrl.isEmpty {
+            store.pullTasksAsync(force: true)
+        }
         if store.pendingCount() > 0 && !store.config.gasUrl.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                 self?.store.syncAsync()
@@ -1728,6 +1836,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 self.syncBadge.toolTip = "\(msg)\nクリックで再送"
             }
         }
+        store.onTasksUpdated = { [weak self] in
+            guard let self else { return }
+            self.rebuildTaskButtons()
+            if self.isExpanded {
+                let expSize = self.expandedSize()
+                let clamped = self.clampFrame(NSRect(origin: self.panel.frame.origin, size: expSize))
+                self.panel.setFrame(clamped, display: true)
+            }
+            self.refreshUI()
+        }
     }
 
     // MARK: Position & Animation
@@ -1787,6 +1905,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         guard !isExpanded else { return }
         isExpanded = true
         compactAnchorFrame = panel.frame
+        store.pullTasksAsync(force: false)
 
         let expSize = expandedSize()
         let vis = currentVisibleFrame(around: NSPoint(x: compactAnchorFrame.midX, y: compactAnchorFrame.midY))

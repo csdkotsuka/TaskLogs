@@ -10,6 +10,8 @@
 
 const SHEET_LOG = 'ログ';
 const SHEET_SUMMARY = '日次集計';
+const PROP_TASKS = 'tasklogs_tasks_json';
+const PROP_TASKS_UPDATED_AT = 'tasklogs_tasks_updated_at';
 
 const LOG_HEADERS = [
   '日付',
@@ -44,7 +46,7 @@ function onOpen() {
 }
 
 /**
- * 接続テスト用 GET ハンドラ
+ * 接続テスト・共通設定取得用 GET ハンドラ
  */
 function doGet() {
   let spreadsheetUrl = '';
@@ -54,10 +56,13 @@ function doGet() {
   } catch (_) {
     // ignore
   }
+  const shared = getSharedTasks();
   return createJsonResponse({
     status: 'ok',
     message: 'TaskLogs GAS endpoint is active.',
     spreadsheet_url: spreadsheetUrl,
+    tasks: shared.tasks,
+    tasks_updated_at: shared.tasks_updated_at,
     timestamp: formatDateTime(new Date()),
   });
 }
@@ -80,13 +85,36 @@ function doPost(e) {
     }
 
     const payload = JSON.parse(e.postData.contents);
+
+    // 項目一覧の同期更新（Mac / Web 共通）
+    if (payload && !Array.isArray(payload) && payload.action === 'update_tasks') {
+      const saved = saveSharedTasks(payload.tasks, payload.tasks_updated_at);
+      let spreadsheetUrl = '';
+      try {
+        const activeSs = SpreadsheetApp.getActiveSpreadsheet();
+        if (activeSs) spreadsheetUrl = activeSs.getUrl();
+      } catch (_) {
+        // ignore
+      }
+      return createJsonResponse({
+        status: 'ok',
+        tasks: saved.tasks,
+        tasks_updated_at: saved.tasks_updated_at,
+        spreadsheet_url: spreadsheetUrl,
+        timestamp: formatDateTime(new Date()),
+      });
+    }
+
     const records = normalizeRecords(payload);
 
     if (records.length === 0) {
+      const sharedEmpty = getSharedTasks();
       return createJsonResponse({
         status: 'ok',
         saved_count: 0,
         accepted_ids: [],
+        tasks: sharedEmpty.tasks,
+        tasks_updated_at: sharedEmpty.tasks_updated_at,
         message: 'No records to process.',
       });
     }
@@ -149,12 +177,15 @@ function doPost(e) {
       buildDailySummarySheet();
     }
 
+    const shared = getSharedTasks();
     return createJsonResponse({
       status: 'ok',
       saved_count: rowsToAppend.length,
       duplicate_count: duplicateIds.length,
       accepted_ids: acceptedIds,
       spreadsheet_url: ss.getUrl(),
+      tasks: shared.tasks,
+      tasks_updated_at: shared.tasks_updated_at,
       timestamp: nowText,
     });
   } catch (err) {
@@ -408,6 +439,61 @@ function buildLogRow(rec, nowText) {
 function formatDateTime(date) {
   const tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'Asia/Tokyo';
   return Utilities.formatDate(date, tz, 'yyyy/MM/dd HH:mm:ss');
+}
+
+/**
+ * 共通タスク項目一覧を PropertiesService から取得
+ */
+function getSharedTasks() {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const raw = props.getProperty(PROP_TASKS);
+    const updatedRaw = props.getProperty(PROP_TASKS_UPDATED_AT);
+    const updatedAt = updatedRaw ? Number(updatedRaw) || 0 : 0;
+    if (!raw) {
+      return { tasks: [], tasks_updated_at: 0 };
+    }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return { tasks: [], tasks_updated_at: 0 };
+    }
+    const cleaned = parsed
+      .map(function (t) { return String(t || '').trim(); })
+      .filter(function (t) { return t.length > 0; });
+    return { tasks: cleaned, tasks_updated_at: updatedAt };
+  } catch (_) {
+    return { tasks: [], tasks_updated_at: 0 };
+  }
+}
+
+/**
+ * 共通タスク項目一覧を PropertiesService に保存（タイムスタンプが新しい場合のみ上書き）
+ */
+function saveSharedTasks(rawTasks, rawUpdatedAt) {
+  if (!Array.isArray(rawTasks)) {
+    return getSharedTasks();
+  }
+  const cleaned = rawTasks
+    .map(function (t) { return String(t || '').trim(); })
+    .filter(function (t) { return t.length > 0; });
+  if (cleaned.length === 0) {
+    return getSharedTasks();
+  }
+
+  const incomingTs = Number(rawUpdatedAt);
+  const ts = isFinite(incomingTs) && incomingTs > 0 ? incomingTs : Date.now();
+  const current = getSharedTasks();
+
+  if (ts < current.tasks_updated_at) {
+    return current;
+  }
+
+  const props = PropertiesService.getScriptProperties();
+  props.setProperties({
+    [PROP_TASKS]: JSON.stringify(cleaned),
+    [PROP_TASKS_UPDATED_AT]: String(ts),
+  });
+  return { tasks: cleaned, tasks_updated_at: ts };
 }
 
 /**
