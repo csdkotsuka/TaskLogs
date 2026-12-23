@@ -1,7 +1,8 @@
-const CACHE_NAME = "tasklogs-pwa-v3";
+const CACHE_NAME = "tasklogs-pwa-v4";
 const ASSETS = [
   "./",
   "./index.html",
+  "./config.js",
   "./manifest.json",
   "./icon.svg",
   "./icon-192.png",

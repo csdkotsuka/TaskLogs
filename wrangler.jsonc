@@ -6,5 +6,8 @@
   },
   "assets": {
     "directory": "./docs"
+  },
+  "build": {
+    "command": "node scripts/build.mjs"
   }
 }

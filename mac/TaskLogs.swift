@@ -17,47 +17,47 @@ private struct TaskPalette {
 }
 
 private let taskPalettes: [TaskPalette] = [
-    // ブルー（営業・提案）
+    // スカイ（営業・提案）
     TaskPalette(
-        base: NSColor(calibratedRed: 0.14, green: 0.38, blue: 0.80, alpha: 0.92),
-        hover: NSColor(calibratedRed: 0.20, green: 0.48, blue: 0.92, alpha: 1.0),
-        border: NSColor(calibratedRed: 0.42, green: 0.68, blue: 1.0, alpha: 0.9)
+        base: NSColor(calibratedRed: 0.88, green: 0.95, blue: 0.996, alpha: 0.92),
+        hover: NSColor(calibratedRed: 0.78, green: 0.90, blue: 0.99, alpha: 0.98),
+        border: NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92)
     ),
-    // バイオレット（設計・図面）
+    // ラベンダー（設計・図面）
     TaskPalette(
-        base: NSColor(calibratedRed: 0.42, green: 0.28, blue: 0.78, alpha: 0.92),
-        hover: NSColor(calibratedRed: 0.52, green: 0.36, blue: 0.90, alpha: 1.0),
-        border: NSColor(calibratedRed: 0.70, green: 0.58, blue: 1.0, alpha: 0.9)
+        base: NSColor(calibratedRed: 0.93, green: 0.91, blue: 0.996, alpha: 0.92),
+        hover: NSColor(calibratedRed: 0.87, green: 0.84, blue: 0.996, alpha: 0.98),
+        border: NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92)
     ),
-    // オレンジ（積算・見積）
+    // ピーチ（積算・見積）
     TaskPalette(
-        base: NSColor(calibratedRed: 0.82, green: 0.42, blue: 0.08, alpha: 0.92),
-        hover: NSColor(calibratedRed: 0.94, green: 0.52, blue: 0.12, alpha: 1.0),
-        border: NSColor(calibratedRed: 1.0, green: 0.72, blue: 0.36, alpha: 0.9)
+        base: NSColor(calibratedRed: 1.0, green: 0.93, blue: 0.84, alpha: 0.92),
+        hover: NSColor(calibratedRed: 0.996, green: 0.86, blue: 0.71, alpha: 0.98),
+        border: NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92)
     ),
-    // ティール（事務・手配）
+    // ミントティール（事務・手配）
     TaskPalette(
-        base: NSColor(calibratedRed: 0.05, green: 0.52, blue: 0.58, alpha: 0.92),
-        hover: NSColor(calibratedRed: 0.08, green: 0.64, blue: 0.72, alpha: 1.0),
-        border: NSColor(calibratedRed: 0.35, green: 0.85, blue: 0.90, alpha: 0.9)
+        base: NSColor(calibratedRed: 0.80, green: 0.98, blue: 0.95, alpha: 0.92),
+        hover: NSColor(calibratedRed: 0.68, green: 0.95, blue: 0.90, alpha: 0.98),
+        border: NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92)
     ),
     // ローズ（現場・施工）
     TaskPalette(
-        base: NSColor(calibratedRed: 0.74, green: 0.22, blue: 0.32, alpha: 0.92),
-        hover: NSColor(calibratedRed: 0.86, green: 0.28, blue: 0.40, alpha: 1.0),
-        border: NSColor(calibratedRed: 1.0, green: 0.52, blue: 0.60, alpha: 0.9)
+        base: NSColor(calibratedRed: 1.0, green: 0.89, blue: 0.90, alpha: 0.92),
+        hover: NSColor(calibratedRed: 0.996, green: 0.80, blue: 0.83, alpha: 0.98),
+        border: NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92)
     ),
-    // ターコイズ（社内・会議）
+    // ライラック（社内・会議）
     TaskPalette(
-        base: NSColor(calibratedRed: 0.58, green: 0.24, blue: 0.62, alpha: 0.92),
-        hover: NSColor(calibratedRed: 0.70, green: 0.32, blue: 0.76, alpha: 1.0),
-        border: NSColor(calibratedRed: 0.86, green: 0.56, blue: 0.92, alpha: 0.9)
+        base: NSColor(calibratedRed: 0.98, green: 0.91, blue: 1.0, alpha: 0.92),
+        hover: NSColor(calibratedRed: 0.96, green: 0.82, blue: 0.996, alpha: 0.98),
+        border: NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92)
     ),
-    // スレートブルー（その他）
+    // ソフトスレート（その他）
     TaskPalette(
-        base: NSColor(calibratedRed: 0.26, green: 0.36, blue: 0.48, alpha: 0.94),
-        hover: NSColor(calibratedRed: 0.34, green: 0.46, blue: 0.60, alpha: 1.0),
-        border: NSColor(calibratedRed: 0.58, green: 0.70, blue: 0.84, alpha: 0.9)
+        base: NSColor(calibratedRed: 0.93, green: 0.95, blue: 0.97, alpha: 0.94),
+        hover: NSColor(calibratedRed: 0.86, green: 0.90, blue: 0.94, alpha: 0.98),
+        border: NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92)
     ),
 ]
 private let csvHeaders = [
@@ -764,11 +764,11 @@ final class PillButton: NSButton {
     func updateAppearance() {
         wantsLayer = true
         layer?.cornerRadius = cornerRadius
-        layer?.backgroundColor = (isEnabled ? (isHovered ? hoverColor : baseColor) : NSColor(white: 1.0, alpha: 0.04)).cgColor
+        layer?.backgroundColor = (isEnabled ? (isHovered ? hoverColor : baseColor) : NSColor(calibratedRed: 0.94, green: 0.96, blue: 0.98, alpha: 0.65)).cgColor
         layer?.borderWidth = 1
-        layer?.borderColor = (isEnabled ? borderColor : NSColor(white: 1.0, alpha: 0.06)).cgColor
+        layer?.borderColor = (isEnabled ? borderColor : NSColor(calibratedRed: 0.85, green: 0.89, blue: 0.93, alpha: 0.8)).cgColor
 
-        let effectiveText = isEnabled ? textColor : NSColor(white: 1.0, alpha: 0.35)
+        let effectiveText = isEnabled ? textColor : NSColor(calibratedRed: 0.58, green: 0.64, blue: 0.72, alpha: 0.85)
         let style = NSMutableParagraphStyle()
         style.alignment = .center
         attributedTitle = NSAttributedString(
@@ -797,16 +797,16 @@ final class WidgetContainerView: NSVisualEffectView {
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        material = .hudWindow
+        material = .popover
         blendingMode = .behindWindow
         state = .active
-        appearance = NSAppearance(named: .darkAqua)
+        appearance = NSAppearance(named: .aqua)
         wantsLayer = true
-        layer?.cornerRadius = 19
+        layer?.cornerRadius = 21
         layer?.masksToBounds = true
-        layer?.backgroundColor = NSColor(calibratedRed: 0.09, green: 0.12, blue: 0.17, alpha: 0.94).cgColor
-        layer?.borderWidth = 1.2
-        layer?.borderColor = NSColor(calibratedRed: 0.55, green: 0.65, blue: 0.80, alpha: 0.55).cgColor
+        layer?.backgroundColor = NSColor(calibratedRed: 0.96, green: 0.98, blue: 1.0, alpha: 0.84).cgColor
+        layer?.borderWidth = 1.4
+        layer?.borderColor = NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92).cgColor
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -855,11 +855,13 @@ final class WidgetContainerView: NSVisualEffectView {
     }
 
     func setActiveBorder(_ active: Bool, expanded: Bool) {
-        layer?.cornerRadius = expanded ? 14 : 19
-        layer?.backgroundColor = NSColor(calibratedRed: 0.09, green: 0.12, blue: 0.17, alpha: 0.94).cgColor
+        layer?.cornerRadius = expanded ? 20 : 21
+        layer?.backgroundColor = active
+            ? NSColor(calibratedRed: 0.94, green: 0.99, blue: 0.97, alpha: 0.86).cgColor
+            : NSColor(calibratedRed: 0.96, green: 0.98, blue: 1.0, alpha: 0.84).cgColor
         layer?.borderColor = active
-            ? NSColor(calibratedRed: 0.06, green: 0.78, blue: 0.54, alpha: 0.90).cgColor
-            : NSColor(calibratedRed: 0.55, green: 0.65, blue: 0.80, alpha: 0.55).cgColor
+            ? NSColor(calibratedRed: 0.06, green: 0.73, blue: 0.51, alpha: 0.72).cgColor
+            : NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92).cgColor
     }
 }
 
@@ -1478,13 +1480,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         compactDot.layer?.backgroundColor = NSColor(white: 0.55, alpha: 1.0).cgColor
         compactDot.translatesAutoresizingMaskIntoConstraints = false
 
-        compactTaskLabel.font = .systemFont(ofSize: 12, weight: .medium)
-        compactTaskLabel.textColor = NSColor(white: 0.72, alpha: 1.0)
+        compactTaskLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        compactTaskLabel.textColor = NSColor(calibratedRed: 0.28, green: 0.34, blue: 0.42, alpha: 1.0)
         compactTaskLabel.lineBreakMode = .byTruncatingTail
         compactTaskLabel.translatesAutoresizingMaskIntoConstraints = false
 
         compactTimeLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .bold)
-        compactTimeLabel.textColor = NSColor(calibratedRed: 0.43, green: 0.91, blue: 0.72, alpha: 1.0)
+        compactTimeLabel.textColor = NSColor(calibratedRed: 0.02, green: 0.59, blue: 0.41, alpha: 1.0)
         compactTimeLabel.alignment = .right
         compactTimeLabel.translatesAutoresizingMaskIntoConstraints = false
 
@@ -1515,19 +1517,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
 
         let titleLabel = NSTextField(labelWithString: "TaskLogs")
         titleLabel.font = .systemFont(ofSize: 12, weight: .bold)
-        titleLabel.textColor = .white
+        titleLabel.textColor = NSColor(calibratedRed: 0.06, green: 0.09, blue: 0.16, alpha: 1.0)
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
 
         expTimerLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
-        expTimerLabel.textColor = NSColor(white: 0.72, alpha: 1.0)
+        expTimerLabel.textColor = NSColor(calibratedRed: 0.39, green: 0.45, blue: 0.55, alpha: 1.0)
         expTimerLabel.translatesAutoresizingMaskIntoConstraints = false
 
         let settingsBtn = PillButton(frame: .zero)
         settingsBtn.title = "⚙"
         settingsBtn.toolTip = "設定"
         settingsBtn.baseColor = .clear
+        settingsBtn.hoverColor = NSColor(calibratedRed: 0.06, green: 0.09, blue: 0.16, alpha: 0.08)
         settingsBtn.borderColor = .clear
-        settingsBtn.cornerRadius = 5
+        settingsBtn.textColor = NSColor(calibratedRed: 0.28, green: 0.34, blue: 0.42, alpha: 1.0)
+        settingsBtn.cornerRadius = 6
         settingsBtn.font = .systemFont(ofSize: 13)
         settingsBtn.target = self
         settingsBtn.action = #selector(openSettings)
@@ -1537,9 +1541,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         closeBtn.title = "×"
         closeBtn.toolTip = "ウィジェットを非表示（メニューバーに常駐）"
         closeBtn.baseColor = .clear
-        closeBtn.hoverColor = NSColor.systemRed.withAlphaComponent(0.75)
+        closeBtn.hoverColor = NSColor(calibratedRed: 0.96, green: 0.25, blue: 0.37, alpha: 0.16)
         closeBtn.borderColor = .clear
-        closeBtn.cornerRadius = 5
+        closeBtn.textColor = NSColor(calibratedRed: 0.39, green: 0.45, blue: 0.55, alpha: 1.0)
+        closeBtn.cornerRadius = 6
         closeBtn.font = .systemFont(ofSize: 15, weight: .bold)
         closeBtn.target = self
         closeBtn.action = #selector(hideWidgetToMenuBar)
@@ -1547,7 +1552,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
 
         let divider = NSView()
         divider.wantsLayer = true
-        divider.layer?.backgroundColor = NSColor(white: 1.0, alpha: 0.12).cgColor
+        divider.layer?.backgroundColor = NSColor(calibratedRed: 0.06, green: 0.09, blue: 0.16, alpha: 0.08).cgColor
         divider.translatesAutoresizingMaskIntoConstraints = false
 
         taskGridContainer.translatesAutoresizingMaskIntoConstraints = false
@@ -1559,47 +1564,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         memoField.translatesAutoresizingMaskIntoConstraints = false
 
         stopButton.title = "■  停止（休憩）"
-        stopButton.font = .systemFont(ofSize: 14, weight: .bold)
-        stopButton.cornerRadius = 10
-        stopButton.baseColor = NSColor(calibratedRed: 0.78, green: 0.16, blue: 0.16, alpha: 0.94)
-        stopButton.hoverColor = NSColor(calibratedRed: 0.90, green: 0.22, blue: 0.22, alpha: 1.0)
-        stopButton.borderColor = NSColor(calibratedRed: 1.0, green: 0.48, blue: 0.48, alpha: 0.90)
+        stopButton.font = .systemFont(ofSize: 13, weight: .bold)
+        stopButton.cornerRadius = 12
+        stopButton.baseColor = NSColor(calibratedRed: 0.88, green: 0.11, blue: 0.28, alpha: 0.92)
+        stopButton.hoverColor = NSColor(calibratedRed: 0.96, green: 0.25, blue: 0.37, alpha: 0.98)
+        stopButton.borderColor = NSColor(white: 1.0, alpha: 0.55)
+        stopButton.textColor = .white
         stopButton.target = self
         stopButton.action = #selector(stopClicked)
         stopButton.translatesAutoresizingMaskIntoConstraints = false
 
         editTasksButton.title = "項目を編集"
-        editTasksButton.font = .systemFont(ofSize: 11, weight: .semibold)
-        editTasksButton.cornerRadius = 8
-        editTasksButton.baseColor = NSColor(white: 1.0, alpha: 0.08)
-        editTasksButton.hoverColor = NSColor(white: 1.0, alpha: 0.16)
-        editTasksButton.borderColor = NSColor(white: 1.0, alpha: 0.18)
+        editTasksButton.font = .systemFont(ofSize: 11, weight: .bold)
+        editTasksButton.cornerRadius = 10
+        editTasksButton.baseColor = NSColor(white: 1.0, alpha: 0.72)
+        editTasksButton.hoverColor = NSColor(white: 1.0, alpha: 0.94)
+        editTasksButton.borderColor = NSColor(white: 1.0, alpha: 0.90)
+        editTasksButton.textColor = NSColor(calibratedRed: 0.20, green: 0.25, blue: 0.33, alpha: 1.0)
         editTasksButton.target = self
         editTasksButton.action = #selector(openTaskEditor)
         editTasksButton.translatesAutoresizingMaskIntoConstraints = false
 
         openSheetButton.title = "シートを開く"
-        openSheetButton.font = .systemFont(ofSize: 11, weight: .semibold)
-        openSheetButton.cornerRadius = 8
-        openSheetButton.baseColor = NSColor(calibratedRed: 0.05, green: 0.45, blue: 0.34, alpha: 0.55)
-        openSheetButton.hoverColor = NSColor(calibratedRed: 0.06, green: 0.58, blue: 0.42, alpha: 0.78)
-        openSheetButton.borderColor = NSColor(calibratedRed: 0.25, green: 0.85, blue: 0.65, alpha: 0.55)
-        openSheetButton.textColor = NSColor(calibratedRed: 0.78, green: 1.0, blue: 0.90, alpha: 1.0)
+        openSheetButton.font = .systemFont(ofSize: 11, weight: .bold)
+        openSheetButton.cornerRadius = 10
+        openSheetButton.baseColor = NSColor(calibratedRed: 0.90, green: 0.99, blue: 0.95, alpha: 0.86)
+        openSheetButton.hoverColor = NSColor(calibratedRed: 0.82, green: 0.98, blue: 0.90, alpha: 0.96)
+        openSheetButton.borderColor = NSColor(calibratedRed: 0.06, green: 0.73, blue: 0.51, alpha: 0.38)
+        openSheetButton.textColor = NSColor(calibratedRed: 0.02, green: 0.47, blue: 0.34, alpha: 1.0)
         openSheetButton.target = self
         openSheetButton.action = #selector(openSpreadsheet)
         openSheetButton.translatesAutoresizingMaskIntoConstraints = false
 
-        todayLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
-        todayLabel.textColor = NSColor(white: 0.72, alpha: 1.0)
+        todayLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+        todayLabel.textColor = NSColor(calibratedRed: 0.39, green: 0.45, blue: 0.55, alpha: 1.0)
         todayLabel.translatesAutoresizingMaskIntoConstraints = false
 
         syncBadge.title = ""
-        syncBadge.baseColor = NSColor(calibratedRed: 0.55, green: 0.25, blue: 0.05, alpha: 0.9)
-        syncBadge.hoverColor = NSColor(calibratedRed: 0.70, green: 0.34, blue: 0.06, alpha: 1.0)
-        syncBadge.borderColor = NSColor(calibratedRed: 0.95, green: 0.62, blue: 0.05, alpha: 0.8)
-        syncBadge.textColor = NSColor(calibratedRed: 1.0, green: 0.92, blue: 0.65, alpha: 1.0)
-        syncBadge.font = .systemFont(ofSize: 10, weight: .semibold)
-        syncBadge.cornerRadius = 8
+        syncBadge.baseColor = NSColor(calibratedRed: 0.996, green: 0.95, blue: 0.78, alpha: 0.95)
+        syncBadge.hoverColor = NSColor(calibratedRed: 0.99, green: 0.90, blue: 0.54, alpha: 1.0)
+        syncBadge.borderColor = NSColor(calibratedRed: 0.96, green: 0.62, blue: 0.04, alpha: 0.55)
+        syncBadge.textColor = NSColor(calibratedRed: 0.57, green: 0.25, blue: 0.05, alpha: 1.0)
+        syncBadge.font = .systemFont(ofSize: 10, weight: .bold)
+        syncBadge.cornerRadius = 9
         syncBadge.isHidden = true
         syncBadge.target = self
         syncBadge.action = #selector(manualSyncClicked)
@@ -1694,8 +1701,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         for (idx, task) in tasks.enumerated() {
             let btn = PillButton(frame: .zero)
             btn.title = task
-            btn.font = .systemFont(ofSize: 14, weight: .semibold)
-            btn.cornerRadius = 10
+            btn.font = .systemFont(ofSize: 13, weight: .bold)
+            btn.cornerRadius = 12
             btn.target = self
             btn.action = #selector(taskButtonClicked(_:))
             btn.translatesAutoresizingMaskIntoConstraints = false
@@ -1970,52 +1977,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
 
         let dotColor = running
             ? NSColor(calibratedRed: 0.06, green: 0.73, blue: 0.51, alpha: 1.0)
-            : NSColor(white: 0.50, alpha: 1.0)
+            : NSColor(calibratedRed: 0.58, green: 0.64, blue: 0.72, alpha: 1.0)
         compactDot.layer?.backgroundColor = dotColor.cgColor
         expDot.layer?.backgroundColor = dotColor.cgColor
         container.setActiveBorder(running, expanded: isExpanded)
 
         if running {
             compactTaskLabel.stringValue = elideText(activeTask, maxChars: 6)
-            compactTaskLabel.textColor = .white
-            compactTaskLabel.font = .systemFont(ofSize: 12, weight: .semibold)
-            expTimerLabel.textColor = NSColor(calibratedRed: 0.43, green: 0.91, blue: 0.72, alpha: 1.0)
+            compactTaskLabel.textColor = NSColor(calibratedRed: 0.06, green: 0.09, blue: 0.16, alpha: 1.0)
+            compactTaskLabel.font = .systemFont(ofSize: 12, weight: .bold)
+            expTimerLabel.textColor = NSColor(calibratedRed: 0.02, green: 0.59, blue: 0.41, alpha: 1.0)
         } else {
             compactTaskLabel.stringValue = "計測停止中"
-            compactTaskLabel.textColor = NSColor(white: 0.68, alpha: 1.0)
-            compactTaskLabel.font = .systemFont(ofSize: 12, weight: .medium)
+            compactTaskLabel.textColor = NSColor(calibratedRed: 0.39, green: 0.45, blue: 0.55, alpha: 1.0)
+            compactTaskLabel.font = .systemFont(ofSize: 12, weight: .semibold)
             compactTimeLabel.stringValue = ""
             expTimerLabel.stringValue = "待機中"
-            expTimerLabel.textColor = NSColor(white: 0.68, alpha: 1.0)
+            expTimerLabel.textColor = NSColor(calibratedRed: 0.39, green: 0.45, blue: 0.55, alpha: 1.0)
         }
 
         for (idx, name) in store.config.tasks.enumerated() {
             guard let btn = taskButtons[name] else { continue }
             if running && name == activeTask {
-                btn.baseColor = NSColor(calibratedRed: 0.04, green: 0.68, blue: 0.44, alpha: 1.0)
-                btn.hoverColor = NSColor(calibratedRed: 0.06, green: 0.78, blue: 0.52, alpha: 1.0)
-                btn.borderColor = NSColor(calibratedRed: 0.60, green: 1.0, blue: 0.82, alpha: 1.0)
-                btn.layer?.borderWidth = 2.5
-                btn.font = .systemFont(ofSize: 14, weight: .bold)
+                btn.baseColor = NSColor(calibratedRed: 0.06, green: 0.73, blue: 0.51, alpha: 1.0)
+                btn.hoverColor = NSColor(calibratedRed: 0.02, green: 0.59, blue: 0.41, alpha: 1.0)
+                btn.borderColor = NSColor(white: 1.0, alpha: 0.92)
+                btn.textColor = .white
+                btn.layer?.borderWidth = 2.0
+                btn.font = .systemFont(ofSize: 13, weight: .bold)
             } else {
                 let palette = taskPalettes[idx % taskPalettes.count]
                 btn.baseColor = palette.base
                 btn.hoverColor = palette.hover
                 btn.borderColor = palette.border
+                btn.textColor = NSColor(calibratedRed: 0.06, green: 0.09, blue: 0.16, alpha: 1.0)
                 btn.layer?.borderWidth = 1.2
-                btn.font = .systemFont(ofSize: 14, weight: .semibold)
+                btn.font = .systemFont(ofSize: 13, weight: .bold)
             }
             btn.updateAppearance()
         }
 
         stopButton.isEnabled = running
         stopButton.baseColor = running
-            ? NSColor(calibratedRed: 0.78, green: 0.16, blue: 0.16, alpha: 0.94)
-            : NSColor(white: 1.0, alpha: 0.06)
-        stopButton.hoverColor = NSColor(calibratedRed: 0.92, green: 0.22, blue: 0.22, alpha: 1.0)
+            ? NSColor(calibratedRed: 0.88, green: 0.11, blue: 0.28, alpha: 0.92)
+            : NSColor(white: 1.0, alpha: 0.55)
+        stopButton.hoverColor = NSColor(calibratedRed: 0.96, green: 0.25, blue: 0.37, alpha: 0.98)
         stopButton.borderColor = running
-            ? NSColor(calibratedRed: 1.0, green: 0.50, blue: 0.50, alpha: 0.92)
-            : NSColor(white: 1.0, alpha: 0.10)
+            ? NSColor(white: 1.0, alpha: 0.55)
+            : NSColor(calibratedRed: 0.85, green: 0.89, blue: 0.93, alpha: 0.8)
+        stopButton.textColor = .white
         stopButton.updateAppearance()
 
         updateTimeLabels()
