@@ -767,6 +767,11 @@ final class PillButton: NSButton {
         layer?.borderColor = (isEnabled ? borderColor : NSColor(calibratedRed: 0.85, green: 0.89, blue: 0.93, alpha: 0.8)).cgColor
 
         let effectiveText = isEnabled ? textColor : NSColor(calibratedRed: 0.58, green: 0.64, blue: 0.72, alpha: 0.85)
+        if image != nil {
+            contentTintColor = effectiveText
+            attributedTitle = NSAttributedString(string: "")
+            return
+        }
         let style = NSMutableParagraphStyle()
         style.alignment = .center
         attributedTitle = NSAttributedString(
@@ -1621,27 +1626,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         expTimerLabel.translatesAutoresizingMaskIntoConstraints = false
 
         let settingsBtn = PillButton(frame: .zero)
-        settingsBtn.title = "⚙"
+        if let img = NSImage(systemSymbolName: "gearshape.fill", accessibilityDescription: "設定") {
+            let cfg = NSImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
+            settingsBtn.image = img.withSymbolConfiguration(cfg)
+            settingsBtn.imagePosition = .imageOnly
+        } else {
+            settingsBtn.title = "⚙"
+            settingsBtn.font = .systemFont(ofSize: 20)
+        }
         settingsBtn.toolTip = "設定"
-        settingsBtn.baseColor = .clear
-        settingsBtn.hoverColor = NSColor(calibratedRed: 0.06, green: 0.09, blue: 0.16, alpha: 0.08)
-        settingsBtn.borderColor = .clear
-        settingsBtn.textColor = NSColor(calibratedRed: 0.28, green: 0.34, blue: 0.42, alpha: 1.0)
-        settingsBtn.cornerRadius = 8
-        settingsBtn.font = .systemFont(ofSize: 16)
+        settingsBtn.baseColor = NSColor(white: 1.0, alpha: 0.90)
+        settingsBtn.hoverColor = NSColor(calibratedRed: 0.945, green: 0.96, blue: 0.98, alpha: 1.0)
+        settingsBtn.borderColor = NSColor(calibratedRed: 0.80, green: 0.84, blue: 0.89, alpha: 0.88)
+        settingsBtn.textColor = NSColor(calibratedRed: 0.20, green: 0.25, blue: 0.33, alpha: 1.0)
+        settingsBtn.cornerRadius = 10
+        settingsBtn.updateAppearance()
         settingsBtn.target = self
         settingsBtn.action = #selector(openSettings)
         settingsBtn.translatesAutoresizingMaskIntoConstraints = false
 
         let closeBtn = PillButton(frame: .zero)
-        closeBtn.title = "×"
+        if let img = NSImage(systemSymbolName: "xmark", accessibilityDescription: "閉じる") {
+            let cfg = NSImage.SymbolConfiguration(pointSize: 16, weight: .bold)
+            closeBtn.image = img.withSymbolConfiguration(cfg)
+            closeBtn.imagePosition = .imageOnly
+        } else {
+            closeBtn.title = "×"
+            closeBtn.font = .systemFont(ofSize: 22, weight: .medium)
+        }
         closeBtn.toolTip = "ウィジェットを非表示（メニューバーに常駐）"
-        closeBtn.baseColor = .clear
+        closeBtn.baseColor = NSColor(white: 1.0, alpha: 0.90)
         closeBtn.hoverColor = NSColor(calibratedRed: 0.96, green: 0.25, blue: 0.37, alpha: 0.14)
-        closeBtn.borderColor = .clear
-        closeBtn.textColor = NSColor(calibratedRed: 0.39, green: 0.45, blue: 0.55, alpha: 1.0)
-        closeBtn.cornerRadius = 8
-        closeBtn.font = .systemFont(ofSize: 19, weight: .medium)
+        closeBtn.borderColor = NSColor(calibratedRed: 0.80, green: 0.84, blue: 0.89, alpha: 0.88)
+        closeBtn.textColor = NSColor(calibratedRed: 0.28, green: 0.34, blue: 0.42, alpha: 1.0)
+        closeBtn.cornerRadius = 10
+        closeBtn.updateAppearance()
         closeBtn.target = self
         closeBtn.action = #selector(hideWidgetToMenuBar)
         closeBtn.translatesAutoresizingMaskIntoConstraints = false
@@ -1715,7 +1734,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
 
         NSLayoutConstraint.activate([
             expDot.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 15),
-            expDot.topAnchor.constraint(equalTo: expandedView.topAnchor, constant: 19),
+            expDot.topAnchor.constraint(equalTo: expandedView.topAnchor, constant: 22),
             expDot.widthAnchor.constraint(equalToConstant: 8),
             expDot.heightAnchor.constraint(equalToConstant: 8),
 
@@ -1726,17 +1745,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             expTimerLabel.centerYAnchor.constraint(equalTo: expDot.centerYAnchor),
             expTimerLabel.trailingAnchor.constraint(lessThanOrEqualTo: settingsBtn.leadingAnchor, constant: -6),
 
-            closeBtn.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -10),
+            closeBtn.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -12),
             closeBtn.centerYAnchor.constraint(equalTo: expDot.centerYAnchor),
-            closeBtn.widthAnchor.constraint(equalToConstant: 32),
-            closeBtn.heightAnchor.constraint(equalToConstant: 32),
+            closeBtn.widthAnchor.constraint(equalToConstant: 36),
+            closeBtn.heightAnchor.constraint(equalToConstant: 36),
 
-            settingsBtn.trailingAnchor.constraint(equalTo: closeBtn.leadingAnchor, constant: -4),
+            settingsBtn.trailingAnchor.constraint(equalTo: closeBtn.leadingAnchor, constant: -8),
             settingsBtn.centerYAnchor.constraint(equalTo: expDot.centerYAnchor),
-            settingsBtn.widthAnchor.constraint(equalToConstant: 32),
-            settingsBtn.heightAnchor.constraint(equalToConstant: 32),
+            settingsBtn.widthAnchor.constraint(equalToConstant: 36),
+            settingsBtn.heightAnchor.constraint(equalToConstant: 36),
 
-            divider.topAnchor.constraint(equalTo: expandedView.topAnchor, constant: 44),
+            divider.topAnchor.constraint(equalTo: expandedView.topAnchor, constant: 52),
             divider.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 14),
             divider.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -14),
             divider.heightAnchor.constraint(equalToConstant: 1),
@@ -1831,8 +1850,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     private func expandedSize() -> NSSize {
         let rows = max(1, (store.config.tasks.count + 1) / 2)
         let gridHeight = CGFloat(rows) * taskButtonHeight + CGFloat(max(0, rows - 1)) * taskButtonSpacing
-        // header(44) + gap(12) + grid + gap(12) + memo(34) + gap(12) + stop(44) + gap(10) + quickActions(34) + gap(12) + footer(30)
-        let height = 44 + 12 + gridHeight + 12 + 34 + 12 + stopButtonHeight + 10 + 34 + 12 + 30
+        // header(52) + gap(12) + grid + gap(12) + memo(34) + gap(12) + stop(44) + gap(10) + quickActions(34) + gap(12) + footer(30)
+        let height = 52 + 12 + gridHeight + 12 + 34 + 12 + stopButtonHeight + 10 + 34 + 12 + 30
         return NSSize(width: expandedWidth, height: height)
     }
 
