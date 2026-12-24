@@ -4,11 +4,11 @@ import Foundation
 // MARK: - Models & Constants
 
 private let appDisplayName = "TaskLogs"
-private let compactSize = NSSize(width: 176, height: 42)
-private let expandedWidth: CGFloat = 344
-private let taskButtonHeight: CGFloat = 42
-private let taskButtonSpacing: CGFloat = 8
-private let stopButtonHeight: CGFloat = 38
+private let compactSize = NSSize(width: 184, height: 44)
+private let expandedWidth: CGFloat = 364
+private let taskButtonHeight: CGFloat = 46
+private let taskButtonSpacing: CGFloat = 10
+private let stopButtonHeight: CGFloat = 44
 
 private struct TaskPalette {
     let base: NSColor
@@ -17,47 +17,11 @@ private struct TaskPalette {
 }
 
 private let taskPalettes: [TaskPalette] = [
-    // スカイ（営業・提案）
+    // 統一された自然なホワイト基調
     TaskPalette(
-        base: NSColor(calibratedRed: 0.88, green: 0.95, blue: 0.996, alpha: 0.92),
-        hover: NSColor(calibratedRed: 0.78, green: 0.90, blue: 0.99, alpha: 0.98),
-        border: NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92)
-    ),
-    // ラベンダー（設計・図面）
-    TaskPalette(
-        base: NSColor(calibratedRed: 0.93, green: 0.91, blue: 0.996, alpha: 0.92),
-        hover: NSColor(calibratedRed: 0.87, green: 0.84, blue: 0.996, alpha: 0.98),
-        border: NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92)
-    ),
-    // ピーチ（積算・見積）
-    TaskPalette(
-        base: NSColor(calibratedRed: 1.0, green: 0.93, blue: 0.84, alpha: 0.92),
-        hover: NSColor(calibratedRed: 0.996, green: 0.86, blue: 0.71, alpha: 0.98),
-        border: NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92)
-    ),
-    // ミントティール（事務・手配）
-    TaskPalette(
-        base: NSColor(calibratedRed: 0.80, green: 0.98, blue: 0.95, alpha: 0.92),
-        hover: NSColor(calibratedRed: 0.68, green: 0.95, blue: 0.90, alpha: 0.98),
-        border: NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92)
-    ),
-    // ローズ（現場・施工）
-    TaskPalette(
-        base: NSColor(calibratedRed: 1.0, green: 0.89, blue: 0.90, alpha: 0.92),
-        hover: NSColor(calibratedRed: 0.996, green: 0.80, blue: 0.83, alpha: 0.98),
-        border: NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92)
-    ),
-    // ライラック（社内・会議）
-    TaskPalette(
-        base: NSColor(calibratedRed: 0.98, green: 0.91, blue: 1.0, alpha: 0.92),
-        hover: NSColor(calibratedRed: 0.96, green: 0.82, blue: 0.996, alpha: 0.98),
-        border: NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92)
-    ),
-    // ソフトスレート（その他）
-    TaskPalette(
-        base: NSColor(calibratedRed: 0.93, green: 0.95, blue: 0.97, alpha: 0.94),
-        hover: NSColor(calibratedRed: 0.86, green: 0.90, blue: 0.94, alpha: 0.98),
-        border: NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92)
+        base: NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.94),
+        hover: NSColor(calibratedRed: 0.945, green: 0.96, blue: 0.98, alpha: 1.0),
+        border: NSColor(calibratedRed: 0.80, green: 0.84, blue: 0.89, alpha: 0.88)
     ),
 ]
 private let csvHeaders = [
@@ -97,12 +61,12 @@ struct TaskConfig: Codable {
         sheetUrl: nil,
         userName: "担当者名",
         tasks: [
-            "営業・提案",
-            "設計・図面",
-            "積算・見積",
-            "事務・手配",
-            "現場・施工",
-            "社内・会議",
+            "よろず朝会",
+            "デスクワーク",
+            "電話対応",
+            "メール対応",
+            "相談対応",
+            "ミーティング",
             "その他",
         ],
         tasksUpdatedAt: nil,
@@ -836,11 +800,11 @@ final class WidgetContainerView: NSVisualEffectView {
         state = .active
         appearance = NSAppearance(named: .aqua)
         wantsLayer = true
-        layer?.cornerRadius = 21
+        layer?.cornerRadius = 22
         layer?.masksToBounds = true
-        layer?.backgroundColor = NSColor(calibratedRed: 0.96, green: 0.98, blue: 1.0, alpha: 0.84).cgColor
-        layer?.borderWidth = 1.4
-        layer?.borderColor = NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92).cgColor
+        layer?.backgroundColor = NSColor(calibratedRed: 0.985, green: 0.99, blue: 0.996, alpha: 0.92).cgColor
+        layer?.borderWidth = 1.2
+        layer?.borderColor = NSColor(calibratedRed: 0.80, green: 0.84, blue: 0.89, alpha: 0.88).cgColor
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -889,13 +853,13 @@ final class WidgetContainerView: NSVisualEffectView {
     }
 
     func setActiveBorder(_ active: Bool, expanded: Bool) {
-        layer?.cornerRadius = expanded ? 20 : 21
+        layer?.cornerRadius = expanded ? 20 : 22
         layer?.backgroundColor = active
-            ? NSColor(calibratedRed: 0.94, green: 0.99, blue: 0.97, alpha: 0.86).cgColor
-            : NSColor(calibratedRed: 0.96, green: 0.98, blue: 1.0, alpha: 0.84).cgColor
+            ? NSColor(calibratedRed: 0.955, green: 0.995, blue: 0.98, alpha: 0.94).cgColor
+            : NSColor(calibratedRed: 0.985, green: 0.99, blue: 0.996, alpha: 0.92).cgColor
         layer?.borderColor = active
             ? NSColor(calibratedRed: 0.06, green: 0.73, blue: 0.51, alpha: 0.72).cgColor
-            : NSColor(calibratedRed: 1.0, green: 1.0, blue: 1.0, alpha: 0.92).cgColor
+            : NSColor(calibratedRed: 0.80, green: 0.84, blue: 0.89, alpha: 0.88).cgColor
     }
 }
 
@@ -916,7 +880,7 @@ final class TaskEditorWindowController: NSWindowController, NSWindowDelegate {
         self.onSaved = onSaved
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 380, height: 340),
+            contentRect: NSRect(x: 0, y: 0, width: 420, height: 390),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -940,28 +904,30 @@ final class TaskEditorWindowController: NSWindowController, NSWindowDelegate {
         let root = NSStackView()
         root.orientation = .vertical
         root.alignment = .leading
-        root.spacing = 10
+        root.spacing = 12
         root.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(root)
 
         NSLayoutConstraint.activate([
-            root.topAnchor.constraint(equalTo: content.topAnchor, constant: 16),
-            root.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 18),
-            root.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -18),
-            root.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16),
+            root.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
+            root.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 22),
+            root.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -22),
+            root.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
         ])
 
         let headerLabel = NSTextField(labelWithString: "タスク項目一覧（1行に1項目）")
-        headerLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        headerLabel.font = .systemFont(ofSize: 13, weight: .semibold)
         root.addArrangedSubview(headerLabel)
 
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
         scroll.borderType = .bezelBorder
         scroll.translatesAutoresizingMaskIntoConstraints = false
-        scroll.heightAnchor.constraint(equalToConstant: 190).isActive = true
+        scroll.heightAnchor.constraint(equalToConstant: 210).isActive = true
         tasksTextView.isRichText = false
-        tasksTextView.font = .systemFont(ofSize: 13)
+        tasksTextView.allowsUndo = true
+        tasksTextView.font = .systemFont(ofSize: 13.5)
+        tasksTextView.textContainerInset = NSSize(width: 6, height: 6)
         tasksTextView.autoresizingMask = [.width]
         scroll.documentView = tasksTextView
         root.addArrangedSubview(scroll)
@@ -971,26 +937,33 @@ final class TaskEditorWindowController: NSWindowController, NSWindowDelegate {
         addRow.orientation = .horizontal
         addRow.spacing = 8
         newItemField.placeholderString = "新しい項目名を追加..."
+        newItemField.font = .systemFont(ofSize: 13)
+        newItemField.translatesAutoresizingMaskIntoConstraints = false
+        newItemField.heightAnchor.constraint(equalToConstant: 32).isActive = true
         let addBtn = NSButton(title: "＋ 追加", target: self, action: #selector(addItem))
         addBtn.bezelStyle = .rounded
+        addBtn.controlSize = .large
         addRow.addArrangedSubview(newItemField)
         addRow.addArrangedSubview(addBtn)
         root.addArrangedSubview(addRow)
         addRow.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
 
-        statusLabel.font = .systemFont(ofSize: 11)
+        statusLabel.font = .systemFont(ofSize: 11.5)
         statusLabel.textColor = .secondaryLabelColor
         root.addArrangedSubview(statusLabel)
         statusLabel.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
 
         let footer = NSStackView()
         footer.orientation = .horizontal
-        footer.spacing = 8
+        footer.spacing = 10
         let spacer = NSView()
         let cancelBtn = NSButton(title: "キャンセル", target: self, action: #selector(cancel))
         cancelBtn.bezelStyle = .rounded
+        cancelBtn.controlSize = .large
+        cancelBtn.keyEquivalent = "\u{1b}"
         let saveBtn = NSButton(title: "保存", target: self, action: #selector(save))
         saveBtn.bezelStyle = .rounded
+        saveBtn.controlSize = .large
         saveBtn.keyEquivalent = "\r"
         footer.addArrangedSubview(spacer)
         footer.addArrangedSubview(cancelBtn)
@@ -1002,7 +975,7 @@ final class TaskEditorWindowController: NSWindowController, NSWindowDelegate {
     func populate() {
         tasksTextView.string = store.config.tasks.joined(separator: "\n")
         newItemField.stringValue = ""
-        statusLabel.stringValue = "並び順・名前・追加・削除をそのまま反映できます。"
+        statusLabel.stringValue = "並び順・名前・追加・削除をそのまま反映できます（Escで閉じる）。"
         statusLabel.textColor = .secondaryLabelColor
     }
 
@@ -1037,6 +1010,10 @@ final class TaskEditorWindowController: NSWindowController, NSWindowDelegate {
         close()
     }
 
+    override func cancelOperation(_ sender: Any?) {
+        close()
+    }
+
     func windowWillClose(_ notification: Notification) {
         onCloseCallback?()
     }
@@ -1064,7 +1041,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         self.onSaved = onSaved
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 490, height: 488),
+            contentRect: NSRect(x: 0, y: 0, width: 540, height: 590),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -1082,6 +1059,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    private func configureField(_ field: NSTextField, placeholder: String? = nil) {
+        if let placeholder { field.placeholderString = placeholder }
+        field.font = .systemFont(ofSize: 13)
+        field.translatesAutoresizingMaskIntoConstraints = false
+        field.heightAnchor.constraint(equalToConstant: 32).isActive = true
+    }
+
     private func buildUI() {
         guard let content = window?.contentView else { return }
         content.wantsLayer = true
@@ -1089,26 +1073,27 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let root = NSStackView()
         root.orientation = .vertical
         root.alignment = .leading
-        root.spacing = 12
+        root.spacing = 14
         root.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(root)
 
         NSLayoutConstraint.activate([
-            root.topAnchor.constraint(equalTo: content.topAnchor, constant: 18),
-            root.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
-            root.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
-            root.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16),
+            root.topAnchor.constraint(equalTo: content.topAnchor, constant: 22),
+            root.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            root.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
+            root.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
         ])
 
         // GAS URL
         let urlLabel = NSTextField(labelWithString: "GAS WebアプリURL")
-        urlLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        urlLabel.font = .systemFont(ofSize: 13, weight: .semibold)
         let urlRow = NSStackView()
         urlRow.orientation = .horizontal
-        urlRow.spacing = 8
-        urlField.placeholderString = "https://script.google.com/macros/s/.../exec"
+        urlRow.spacing = 10
+        configureField(urlField, placeholder: "https://script.google.com/macros/s/.../exec")
         let testBtn = NSButton(title: "接続テスト", target: self, action: #selector(testConnection))
         testBtn.bezelStyle = .rounded
+        testBtn.controlSize = .large
         urlRow.addArrangedSubview(urlField)
         urlRow.addArrangedSubview(testBtn)
         urlRow.translatesAutoresizingMaskIntoConstraints = false
@@ -1119,13 +1104,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
         // Spreadsheet URL
         let sheetLabel = NSTextField(labelWithString: "スプレッドシートURL（自動取得／手動設定可）")
-        sheetLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        sheetLabel.font = .systemFont(ofSize: 13, weight: .semibold)
         let sheetRow = NSStackView()
         sheetRow.orientation = .horizontal
-        sheetRow.spacing = 8
-        sheetUrlField.placeholderString = "https://docs.google.com/spreadsheets/d/..."
+        sheetRow.spacing = 10
+        configureField(sheetUrlField, placeholder: "https://docs.google.com/spreadsheets/d/...")
         let openSheetBtn = NSButton(title: "シートを開く", target: self, action: #selector(openSheet))
         openSheetBtn.bezelStyle = .rounded
+        openSheetBtn.controlSize = .large
         sheetRow.addArrangedSubview(sheetUrlField)
         sheetRow.addArrangedSubview(openSheetBtn)
         sheetRow.translatesAutoresizingMaskIntoConstraints = false
@@ -1137,15 +1123,16 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         // User & Delay row
         let row2 = NSStackView()
         row2.orientation = .horizontal
-        row2.spacing = 14
+        row2.spacing = 16
         row2.distribution = .fillEqually
 
         let userStack = NSStackView()
         userStack.orientation = .vertical
         userStack.alignment = .leading
-        userStack.spacing = 4
+        userStack.spacing = 6
         let uLabel = NSTextField(labelWithString: "担当者名")
-        uLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        uLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        configureField(userField)
         userStack.addArrangedSubview(uLabel)
         userStack.addArrangedSubview(userField)
         userField.widthAnchor.constraint(equalTo: userStack.widthAnchor).isActive = true
@@ -1153,9 +1140,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let delayStack = NSStackView()
         delayStack.orientation = .vertical
         delayStack.alignment = .leading
-        delayStack.spacing = 4
+        delayStack.spacing = 6
         let dLabel = NSTextField(labelWithString: "自動格納までの時間 (ms)")
-        dLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        dLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        configureField(delayField)
         delayStack.addArrangedSubview(dLabel)
         delayStack.addArrangedSubview(delayField)
         delayField.widthAnchor.constraint(equalTo: delayStack.widthAnchor).isActive = true
@@ -1166,46 +1154,54 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         row2.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
 
         // Checkboxes
+        menuTimerCheckbox.font = .systemFont(ofSize: 13)
+        showWidgetCheckbox.font = .systemFont(ofSize: 13)
         root.addArrangedSubview(menuTimerCheckbox)
         root.addArrangedSubview(showWidgetCheckbox)
 
         // Tasks list
         let tLabel = NSTextField(labelWithString: "タスク区分一覧（1行に1項目）")
-        tLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        tLabel.font = .systemFont(ofSize: 13, weight: .semibold)
         root.addArrangedSubview(tLabel)
 
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
         scroll.borderType = .bezelBorder
         scroll.translatesAutoresizingMaskIntoConstraints = false
-        scroll.heightAnchor.constraint(equalToConstant: 140).isActive = true
+        scroll.heightAnchor.constraint(equalToConstant: 170).isActive = true
         tasksTextView.isRichText = false
-        tasksTextView.font = .systemFont(ofSize: 13)
+        tasksTextView.allowsUndo = true
+        tasksTextView.font = .systemFont(ofSize: 13.5)
+        tasksTextView.textContainerInset = NSSize(width: 6, height: 6)
         tasksTextView.autoresizingMask = [.width]
         scroll.documentView = tasksTextView
         root.addArrangedSubview(scroll)
         scroll.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
 
         // Status label
-        statusLabel.font = .systemFont(ofSize: 11)
+        statusLabel.font = .systemFont(ofSize: 11.5)
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.lineBreakMode = .byWordWrapping
-        statusLabel.maximumNumberOfLines = 2
+        statusLabel.maximumNumberOfLines = 3
         root.addArrangedSubview(statusLabel)
         statusLabel.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
 
         // Footer buttons
         let footer = NSStackView()
         footer.orientation = .horizontal
-        footer.spacing = 8
+        footer.spacing = 10
 
         let openFolderBtn = NSButton(title: "データフォルダを開く", target: self, action: #selector(openDataFolder))
         openFolderBtn.bezelStyle = .rounded
+        openFolderBtn.controlSize = .large
         let spacer = NSView()
         let cancelBtn = NSButton(title: "キャンセル", target: self, action: #selector(cancel))
         cancelBtn.bezelStyle = .rounded
+        cancelBtn.controlSize = .large
+        cancelBtn.keyEquivalent = "\u{1b}"
         let saveBtn = NSButton(title: "保存", target: self, action: #selector(save))
         saveBtn.bezelStyle = .rounded
+        saveBtn.controlSize = .large
         saveBtn.keyEquivalent = "\r"
 
         footer.addArrangedSubview(openFolderBtn)
@@ -1224,7 +1220,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         tasksTextView.string = store.config.tasks.joined(separator: "\n")
         menuTimerCheckbox.state = store.config.showMenuBarTimer ? .on : .off
         showWidgetCheckbox.state = store.config.showFloatingWidget ? .on : .off
-        statusLabel.stringValue = "設定・CSV保存先: \(store.dataDir.path)"
+        statusLabel.stringValue = "設定・CSV保存先: \(store.dataDir.path)（Escで閉じる）"
         statusLabel.textColor = .secondaryLabelColor
     }
 
@@ -1279,13 +1275,30 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                     }
                     return
                 }
-                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
-                      let data,
-                      let decoded = try? JSONDecoder().decode(GasResponse.self, from: data),
-                      decoded.status == "ok"
-                else {
+                let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
+                guard (200..<300).contains(statusCode), let data else {
                     self.statusLabel.textColor = .systemOrange
-                    self.statusLabel.stringValue = "想定外の応答です。デプロイ設定（アクセス: 全員）を確認してください。"
+                    if url.path.hasSuffix("/dev") {
+                        self.statusLabel.stringValue = "HTTP \(statusCode): 末尾が /dev です。本番デプロイの /exec URL を使用してください。"
+                    } else {
+                        self.statusLabel.stringValue = "HTTP \(statusCode): デプロイ設定（アクセスできるユーザー: 全員）とURLを確認してください。"
+                    }
+                    return
+                }
+                guard let decoded = try? JSONDecoder().decode(GasResponse.self, from: data) else {
+                    let text = String(data: data, encoding: .utf8)?.lowercased() ?? ""
+                    self.statusLabel.textColor = .systemOrange
+                    if text.contains("accounts.google.com") || text.contains("<!doctype html") || text.contains("<html") {
+                        self.statusLabel.stringValue = "認証画面(HTML)が返されました。GASデプロイの「アクセスできるユーザー」を「全員」にして新バージョンで再デプロイしてください。"
+                    } else {
+                        self.statusLabel.stringValue = "JSON形式ではない応答です（HTTP \(statusCode)）。GASデプロイ設定を確認してください。"
+                    }
+                    return
+                }
+                guard decoded.status == "ok" else {
+                    self.statusLabel.textColor = .systemOrange
+                    let msg = decoded.message ?? "不明な応答"
+                    self.statusLabel.stringValue = "GASエラー応答: \(msg)"
                     return
                 }
                 let tasksUpdated = self.store.applyRemoteTasks(decoded.tasks, updatedAt: decoded.tasksUpdatedAt)
@@ -1347,6 +1360,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc private func cancel() {
+        close()
+    }
+
+    override func cancelOperation(_ sender: Any?) {
         close()
     }
 
@@ -1424,6 +1441,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         }
 
         NSApp.setActivationPolicy(.accessory)
+        setupMainMenu()
 
         setupPanel()
         setupMenuBar()
@@ -1453,6 +1471,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 self?.store.syncAsync()
             }
         }
+    }
+
+    private func setupMainMenu() {
+        let mainMenu = NSMenu()
+
+        // App menu
+        let appMenuItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "閉じる", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "TaskLogs を終了", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenuItem.submenu = appMenu
+        mainMenu.addItem(appMenuItem)
+
+        // Edit menu (enables Cmd+Z/X/C/V/A in NSTextField & NSTextView)
+        let editMenuItem = NSMenuItem()
+        let editMenu = NSMenu(title: "編集")
+        editMenu.addItem(withTitle: "取り消す", action: Selector(("undo:")), keyEquivalent: "z")
+        let redoItem = NSMenuItem(title: "やり直す", action: Selector(("redo:")), keyEquivalent: "Z")
+        redoItem.keyEquivalentModifierMask = [.command, .shift]
+        editMenu.addItem(redoItem)
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: "カット", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "コピー", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "ペースト", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: "すべてを選択", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenuItem.submenu = editMenu
+        mainMenu.addItem(editMenuItem)
+
+        NSApp.mainMenu = mainMenu
     }
 
     private func revealAndExpand() {
@@ -1579,8 +1627,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         settingsBtn.hoverColor = NSColor(calibratedRed: 0.06, green: 0.09, blue: 0.16, alpha: 0.08)
         settingsBtn.borderColor = .clear
         settingsBtn.textColor = NSColor(calibratedRed: 0.28, green: 0.34, blue: 0.42, alpha: 1.0)
-        settingsBtn.cornerRadius = 6
-        settingsBtn.font = .systemFont(ofSize: 13)
+        settingsBtn.cornerRadius = 8
+        settingsBtn.font = .systemFont(ofSize: 16)
         settingsBtn.target = self
         settingsBtn.action = #selector(openSettings)
         settingsBtn.translatesAutoresizingMaskIntoConstraints = false
@@ -1589,11 +1637,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         closeBtn.title = "×"
         closeBtn.toolTip = "ウィジェットを非表示（メニューバーに常駐）"
         closeBtn.baseColor = .clear
-        closeBtn.hoverColor = NSColor(calibratedRed: 0.96, green: 0.25, blue: 0.37, alpha: 0.16)
+        closeBtn.hoverColor = NSColor(calibratedRed: 0.96, green: 0.25, blue: 0.37, alpha: 0.14)
         closeBtn.borderColor = .clear
         closeBtn.textColor = NSColor(calibratedRed: 0.39, green: 0.45, blue: 0.55, alpha: 1.0)
-        closeBtn.cornerRadius = 6
-        closeBtn.font = .systemFont(ofSize: 15, weight: .bold)
+        closeBtn.cornerRadius = 8
+        closeBtn.font = .systemFont(ofSize: 19, weight: .medium)
         closeBtn.target = self
         closeBtn.action = #selector(hideWidgetToMenuBar)
         closeBtn.translatesAutoresizingMaskIntoConstraints = false
@@ -1606,13 +1654,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         taskGridContainer.translatesAutoresizingMaskIntoConstraints = false
 
         memoField.placeholderString = "案件名／メモ（任意）"
-        memoField.font = .systemFont(ofSize: 12)
+        memoField.font = .systemFont(ofSize: 13)
         memoField.focusRingType = .none
         memoField.delegate = self
         memoField.translatesAutoresizingMaskIntoConstraints = false
 
         stopButton.title = "■  停止（休憩）"
-        stopButton.font = .systemFont(ofSize: 13, weight: .bold)
+        stopButton.font = .systemFont(ofSize: 13.5, weight: .bold)
         stopButton.cornerRadius = 12
         stopButton.baseColor = NSColor(calibratedRed: 0.88, green: 0.11, blue: 0.28, alpha: 0.92)
         stopButton.hoverColor = NSColor(calibratedRed: 0.96, green: 0.25, blue: 0.37, alpha: 0.98)
@@ -1623,28 +1671,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         stopButton.translatesAutoresizingMaskIntoConstraints = false
 
         editTasksButton.title = "項目を編集"
-        editTasksButton.font = .systemFont(ofSize: 11, weight: .bold)
+        editTasksButton.font = .systemFont(ofSize: 12, weight: .semibold)
         editTasksButton.cornerRadius = 10
-        editTasksButton.baseColor = NSColor(white: 1.0, alpha: 0.72)
-        editTasksButton.hoverColor = NSColor(white: 1.0, alpha: 0.94)
-        editTasksButton.borderColor = NSColor(white: 1.0, alpha: 0.90)
+        editTasksButton.baseColor = NSColor(white: 1.0, alpha: 0.90)
+        editTasksButton.hoverColor = NSColor(calibratedRed: 0.945, green: 0.96, blue: 0.98, alpha: 1.0)
+        editTasksButton.borderColor = NSColor(calibratedRed: 0.80, green: 0.84, blue: 0.89, alpha: 0.88)
         editTasksButton.textColor = NSColor(calibratedRed: 0.20, green: 0.25, blue: 0.33, alpha: 1.0)
         editTasksButton.target = self
         editTasksButton.action = #selector(openTaskEditor)
         editTasksButton.translatesAutoresizingMaskIntoConstraints = false
 
         openSheetButton.title = "シートを開く"
-        openSheetButton.font = .systemFont(ofSize: 11, weight: .bold)
+        openSheetButton.font = .systemFont(ofSize: 12, weight: .semibold)
         openSheetButton.cornerRadius = 10
-        openSheetButton.baseColor = NSColor(calibratedRed: 0.90, green: 0.99, blue: 0.95, alpha: 0.86)
-        openSheetButton.hoverColor = NSColor(calibratedRed: 0.82, green: 0.98, blue: 0.90, alpha: 0.96)
-        openSheetButton.borderColor = NSColor(calibratedRed: 0.06, green: 0.73, blue: 0.51, alpha: 0.38)
+        openSheetButton.baseColor = NSColor(calibratedRed: 0.925, green: 0.99, blue: 0.96, alpha: 0.94)
+        openSheetButton.hoverColor = NSColor(calibratedRed: 0.82, green: 0.98, blue: 0.90, alpha: 1.0)
+        openSheetButton.borderColor = NSColor(calibratedRed: 0.06, green: 0.73, blue: 0.51, alpha: 0.42)
         openSheetButton.textColor = NSColor(calibratedRed: 0.02, green: 0.47, blue: 0.34, alpha: 1.0)
         openSheetButton.target = self
         openSheetButton.action = #selector(openSpreadsheet)
         openSheetButton.translatesAutoresizingMaskIntoConstraints = false
 
-        todayLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+        todayLabel.font = .monospacedDigitSystemFont(ofSize: 11.5, weight: .semibold)
         todayLabel.textColor = NSColor(calibratedRed: 0.39, green: 0.45, blue: 0.55, alpha: 1.0)
         todayLabel.translatesAutoresizingMaskIntoConstraints = false
 
@@ -1653,7 +1701,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         syncBadge.hoverColor = NSColor(calibratedRed: 0.99, green: 0.90, blue: 0.54, alpha: 1.0)
         syncBadge.borderColor = NSColor(calibratedRed: 0.96, green: 0.62, blue: 0.04, alpha: 0.55)
         syncBadge.textColor = NSColor(calibratedRed: 0.57, green: 0.25, blue: 0.05, alpha: 1.0)
-        syncBadge.font = .systemFont(ofSize: 10, weight: .bold)
+        syncBadge.font = .systemFont(ofSize: 10.5, weight: .bold)
         syncBadge.cornerRadius = 9
         syncBadge.isHidden = true
         syncBadge.target = self
@@ -1666,12 +1714,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         }
 
         NSLayoutConstraint.activate([
-            expDot.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 13),
-            expDot.topAnchor.constraint(equalTo: expandedView.topAnchor, constant: 17),
+            expDot.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 15),
+            expDot.topAnchor.constraint(equalTo: expandedView.topAnchor, constant: 19),
             expDot.widthAnchor.constraint(equalToConstant: 8),
             expDot.heightAnchor.constraint(equalToConstant: 8),
 
-            titleLabel.leadingAnchor.constraint(equalTo: expDot.trailingAnchor, constant: 6),
+            titleLabel.leadingAnchor.constraint(equalTo: expDot.trailingAnchor, constant: 7),
             titleLabel.centerYAnchor.constraint(equalTo: expDot.centerYAnchor),
 
             expTimerLabel.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: 8),
@@ -1680,50 +1728,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
 
             closeBtn.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -10),
             closeBtn.centerYAnchor.constraint(equalTo: expDot.centerYAnchor),
-            closeBtn.widthAnchor.constraint(equalToConstant: 24),
-            closeBtn.heightAnchor.constraint(equalToConstant: 24),
+            closeBtn.widthAnchor.constraint(equalToConstant: 32),
+            closeBtn.heightAnchor.constraint(equalToConstant: 32),
 
-            settingsBtn.trailingAnchor.constraint(equalTo: closeBtn.leadingAnchor, constant: -2),
+            settingsBtn.trailingAnchor.constraint(equalTo: closeBtn.leadingAnchor, constant: -4),
             settingsBtn.centerYAnchor.constraint(equalTo: expDot.centerYAnchor),
-            settingsBtn.widthAnchor.constraint(equalToConstant: 24),
-            settingsBtn.heightAnchor.constraint(equalToConstant: 24),
+            settingsBtn.widthAnchor.constraint(equalToConstant: 32),
+            settingsBtn.heightAnchor.constraint(equalToConstant: 32),
 
-            divider.topAnchor.constraint(equalTo: expandedView.topAnchor, constant: 36),
-            divider.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 12),
-            divider.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -12),
+            divider.topAnchor.constraint(equalTo: expandedView.topAnchor, constant: 44),
+            divider.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 14),
+            divider.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -14),
             divider.heightAnchor.constraint(equalToConstant: 1),
 
-            taskGridContainer.topAnchor.constraint(equalTo: divider.bottomAnchor, constant: 8),
-            taskGridContainer.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 12),
-            taskGridContainer.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -12),
+            taskGridContainer.topAnchor.constraint(equalTo: divider.bottomAnchor, constant: 12),
+            taskGridContainer.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 14),
+            taskGridContainer.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -14),
 
-            memoField.topAnchor.constraint(equalTo: taskGridContainer.bottomAnchor, constant: 8),
-            memoField.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 12),
-            memoField.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -12),
-            memoField.heightAnchor.constraint(equalToConstant: 26),
+            memoField.topAnchor.constraint(equalTo: taskGridContainer.bottomAnchor, constant: 12),
+            memoField.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 14),
+            memoField.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -14),
+            memoField.heightAnchor.constraint(equalToConstant: 34),
 
-            stopButton.topAnchor.constraint(equalTo: memoField.bottomAnchor, constant: 10),
-            stopButton.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 12),
-            stopButton.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -12),
+            stopButton.topAnchor.constraint(equalTo: memoField.bottomAnchor, constant: 12),
+            stopButton.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 14),
+            stopButton.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -14),
             stopButton.heightAnchor.constraint(equalToConstant: stopButtonHeight),
 
-            editTasksButton.topAnchor.constraint(equalTo: stopButton.bottomAnchor, constant: 8),
-            editTasksButton.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 12),
-            editTasksButton.trailingAnchor.constraint(equalTo: expandedView.centerXAnchor, constant: -4),
-            editTasksButton.heightAnchor.constraint(equalToConstant: 26),
+            editTasksButton.topAnchor.constraint(equalTo: stopButton.bottomAnchor, constant: 10),
+            editTasksButton.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 14),
+            editTasksButton.trailingAnchor.constraint(equalTo: expandedView.centerXAnchor, constant: -5),
+            editTasksButton.heightAnchor.constraint(equalToConstant: 34),
 
-            openSheetButton.topAnchor.constraint(equalTo: stopButton.bottomAnchor, constant: 8),
-            openSheetButton.leadingAnchor.constraint(equalTo: expandedView.centerXAnchor, constant: 4),
-            openSheetButton.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -12),
-            openSheetButton.heightAnchor.constraint(equalToConstant: 26),
+            openSheetButton.topAnchor.constraint(equalTo: stopButton.bottomAnchor, constant: 10),
+            openSheetButton.leadingAnchor.constraint(equalTo: expandedView.centerXAnchor, constant: 5),
+            openSheetButton.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -14),
+            openSheetButton.heightAnchor.constraint(equalToConstant: 34),
 
-            todayLabel.topAnchor.constraint(equalTo: editTasksButton.bottomAnchor, constant: 8),
-            todayLabel.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 13),
-            todayLabel.bottomAnchor.constraint(equalTo: expandedView.bottomAnchor, constant: -10),
+            todayLabel.topAnchor.constraint(equalTo: editTasksButton.bottomAnchor, constant: 12),
+            todayLabel.leadingAnchor.constraint(equalTo: expandedView.leadingAnchor, constant: 15),
+            todayLabel.bottomAnchor.constraint(equalTo: expandedView.bottomAnchor, constant: -12),
 
             syncBadge.centerYAnchor.constraint(equalTo: todayLabel.centerYAnchor),
-            syncBadge.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -12),
-            syncBadge.heightAnchor.constraint(equalToConstant: 20),
+            syncBadge.trailingAnchor.constraint(equalTo: expandedView.trailingAnchor, constant: -14),
+            syncBadge.heightAnchor.constraint(equalToConstant: 22),
         ])
 
         rebuildTaskButtons()
@@ -1749,7 +1797,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         for (idx, task) in tasks.enumerated() {
             let btn = PillButton(frame: .zero)
             btn.title = task
-            btn.font = .systemFont(ofSize: 13, weight: .bold)
+            btn.font = .systemFont(ofSize: 13.5, weight: .semibold)
             btn.cornerRadius = 12
             btn.target = self
             btn.action = #selector(taskButtonClicked(_:))
@@ -1783,8 +1831,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     private func expandedSize() -> NSSize {
         let rows = max(1, (store.config.tasks.count + 1) / 2)
         let gridHeight = CGFloat(rows) * taskButtonHeight + CGFloat(max(0, rows - 1)) * taskButtonSpacing
-        // header(36) + gap(8) + grid + gap(8) + memo(26) + gap(10) + stop(38) + gap(8) + quickActions(26) + gap(8) + footer(28)
-        let height = 36 + 8 + gridHeight + 8 + 26 + 10 + stopButtonHeight + 8 + 26 + 8 + 28
+        // header(44) + gap(12) + grid + gap(12) + memo(34) + gap(12) + stop(44) + gap(10) + quickActions(34) + gap(12) + footer(30)
+        let height = 44 + 12 + gridHeight + 12 + 34 + 12 + stopButtonHeight + 10 + 34 + 12 + 30
         return NSSize(width: expandedWidth, height: height)
     }
 
@@ -2052,15 +2100,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 btn.borderColor = NSColor(white: 1.0, alpha: 0.92)
                 btn.textColor = .white
                 btn.layer?.borderWidth = 2.0
-                btn.font = .systemFont(ofSize: 13, weight: .bold)
+                btn.font = .systemFont(ofSize: 13.5, weight: .bold)
             } else {
                 let palette = taskPalettes[idx % taskPalettes.count]
                 btn.baseColor = palette.base
                 btn.hoverColor = palette.hover
                 btn.borderColor = palette.border
-                btn.textColor = NSColor(calibratedRed: 0.06, green: 0.09, blue: 0.16, alpha: 1.0)
-                btn.layer?.borderWidth = 1.2
-                btn.font = .systemFont(ofSize: 13, weight: .bold)
+                btn.textColor = NSColor(calibratedRed: 0.12, green: 0.16, blue: 0.23, alpha: 1.0)
+                btn.layer?.borderWidth = 1.0
+                btn.font = .systemFont(ofSize: 13.5, weight: .semibold)
             }
             btn.updateAppearance()
         }

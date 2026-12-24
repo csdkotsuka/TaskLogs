@@ -209,11 +209,11 @@
     .task-btn {
       min-height: 62px;
       border-radius: 18px;
-      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(203, 213, 225, 0.72);
       color: var(--text);
       font-size: 15px;
       font-weight: 800;
-      padding: 10px 12px;
+      padding: 12px 14px;
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -222,8 +222,13 @@
       line-height: 1.25;
       backdrop-filter: blur(18px) saturate(160%);
       -webkit-backdrop-filter: blur(18px) saturate(160%);
-      box-shadow: 0 8px 22px -6px rgba(15, 23, 42, 0.10), inset 0 1px rgba(255, 255, 255, 0.92);
-      transition: transform 0.1s ease, box-shadow 0.15s ease;
+      box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.08), inset 0 1px rgba(255, 255, 255, 0.96);
+      transition: transform 0.1s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+
+    .task-btn:hover {
+      border-color: rgba(148, 163, 184, 0.85);
+      box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.12), inset 0 1px rgba(255, 255, 255, 1);
     }
 
     .task-btn:active {
@@ -845,12 +850,12 @@
         sheet_url: "",
         user_name: "担当者名",
         tasks: [
-          "営業・提案",
-          "設計・図面",
-          "積算・見積",
-          "事務・手配",
-          "現場・施工",
-          "社内・会議",
+          "よろず朝会",
+          "デスクワーク",
+          "電話対応",
+          "メール対応",
+          "相談対応",
+          "ミーティング",
           "その他",
         ],
         tasks_updated_at: 0,
@@ -858,13 +863,7 @@
       };
 
       const TASK_COLORS = [
-        "linear-gradient(135deg, rgba(224, 242, 254, 0.90), rgba(186, 230, 253, 0.85))", // スカイ
-        "linear-gradient(135deg, rgba(237, 233, 254, 0.90), rgba(221, 214, 254, 0.85))", // ラベンダー
-        "linear-gradient(135deg, rgba(255, 237, 213, 0.90), rgba(254, 215, 170, 0.85))", // ピーチ
-        "linear-gradient(135deg, rgba(204, 251, 241, 0.90), rgba(153, 246, 228, 0.85))", // ミントティール
-        "linear-gradient(135deg, rgba(255, 228, 230, 0.90), rgba(254, 205, 211, 0.85))", // ローズ
-        "linear-gradient(135deg, rgba(250, 232, 255, 0.90), rgba(245, 208, 254, 0.85))", // ライラック
-        "linear-gradient(135deg, rgba(241, 245, 249, 0.92), rgba(226, 232, 240, 0.88))", // ソフトスレート
+        "linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(248, 250, 252, 0.90))",
       ];
 
       // Storage helpers
