@@ -12,6 +12,8 @@ const SHEET_LOG = 'ログ';
 const SHEET_SUMMARY = '日次集計';
 const PROP_TASKS = 'tasklogs_tasks_json';
 const PROP_TASKS_UPDATED_AT = 'tasklogs_tasks_updated_at';
+// スタンドアロンApps Scriptを使う場合のみ、対象スプレッドシートのIDを入力してください（シートに紐付いている場合は空欄のままでOK）
+const SPREADSHEET_ID = '';
 
 const LOG_HEADERS = [
   '日付',
@@ -51,7 +53,7 @@ function onOpen() {
 function doGet() {
   let spreadsheetUrl = '';
   try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const ss = getTargetSpreadsheet();
     if (ss) spreadsheetUrl = ss.getUrl();
   } catch (_) {
     // ignore
@@ -91,7 +93,7 @@ function doPost(e) {
       const saved = saveSharedTasks(payload.tasks, payload.tasks_updated_at);
       let spreadsheetUrl = '';
       try {
-        const activeSs = SpreadsheetApp.getActiveSpreadsheet();
+        const activeSs = getTargetSpreadsheet();
         if (activeSs) spreadsheetUrl = activeSs.getUrl();
       } catch (_) {
         // ignore
@@ -119,7 +121,13 @@ function doPost(e) {
       });
     }
 
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const ss = getTargetSpreadsheet();
+    if (!ss) {
+      return createJsonResponse({
+        status: 'error',
+        message: 'スプレッドシートが見つかりません。シートの「拡張機能 → Apps Script」からデプロイするか、Code.gs 上部の SPREADSHEET_ID を設定してください。',
+      });
+    }
     const logSheet = ensureLogSheet(ss);
     const cache = CacheService.getScriptCache();
 
@@ -207,7 +215,10 @@ function doPost(e) {
  * 「ログ」シートと「日次集計」シートを整備します。
  */
 function setupSheets() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getTargetSpreadsheet();
+  if (!ss) {
+    throw new Error('スプレッドシートが見つかりません。シートの「拡張機能 → Apps Script」から実行するか、Code.gs 上部の SPREADSHEET_ID を設定してください。');
+  }
   ensureLogSheet(ss);
   buildDailySummarySheet();
   ss.toast('「ログ」シートと「日次集計」シートのセットアップが完了しました。', 'TaskLogs', 5);
@@ -248,7 +259,10 @@ function ensureLogSheet(ss) {
  * B2セルの日付を変更することで任意の日付を集計できます（初期値は本日 =TODAY()）。
  */
 function buildDailySummarySheet() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getTargetSpreadsheet();
+  if (!ss) {
+    throw new Error('スプレッドシートが見つかりません。Code.gs 上部の SPREADSHEET_ID を設定してください。');
+  }
   ensureLogSheet(ss);
 
   let sheet = ss.getSheetByName(SHEET_SUMMARY);
@@ -434,10 +448,39 @@ function buildLogRow(rec, nowText) {
 }
 
 /**
+ * 対象スプレッドシートを取得（コンテナバインド優先、未設定時は SPREADSHEET_ID を参照）
+ */
+function getTargetSpreadsheet() {
+  let ss = null;
+  try {
+    ss = SpreadsheetApp.getActiveSpreadsheet();
+  } catch (_) {
+    ss = null;
+  }
+  if (ss) return ss;
+
+  const idFromConst = String(SPREADSHEET_ID || '').trim();
+  const idFromProps = String(PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID') || '').trim();
+  const targetId = idFromConst || idFromProps;
+  if (targetId) {
+    return SpreadsheetApp.openById(targetId);
+  }
+  return null;
+}
+
+/**
  * 日時をタイムゾーンに合わせて整形
  */
 function formatDateTime(date) {
-  const tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'Asia/Tokyo';
+  let tz = 'Asia/Tokyo';
+  try {
+    const ss = getTargetSpreadsheet();
+    if (ss) {
+      tz = ss.getSpreadsheetTimeZone() || 'Asia/Tokyo';
+    }
+  } catch (_) {
+    tz = 'Asia/Tokyo';
+  }
   return Utilities.formatDate(date, tz, 'yyyy/MM/dd HH:mm:ss');
 }
 
