@@ -251,6 +251,44 @@ private func makeDateFormatter(_ format: String) -> DateFormatter {
     return f
 }
 
+private func normalizeHttpURL(_ raw: String) -> URL? {
+    var s = raw
+    // Remove zero-width / BOM characters
+    for ch in ["\u{200B}", "\u{200C}", "\u{200D}", "\u{FEFF}"] {
+        s = s.replacingOccurrences(of: ch, with: "")
+    }
+    // Trim whitespace/newlines and surrounding quotes
+    let trimSet = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"'“”「」"))
+    s = s.trimmingCharacters(in: trimSet)
+    // Normalize common full-width URL punctuation
+    s = s.replacingOccurrences(of: "：", with: ":")
+        .replacingOccurrences(of: "／", with: "/")
+        .replacingOccurrences(of: "．", with: ".")
+        .replacingOccurrences(of: "　", with: "")
+    // Remove accidental embedded whitespace/newlines from copy-paste
+    s = s.components(separatedBy: .whitespacesAndNewlines).joined()
+    guard !s.isEmpty else { return nil }
+
+    let lower = s.lowercased()
+    if !lower.hasPrefix("http://") && !lower.hasPrefix("https://") {
+        if s.contains(".") && !s.contains("://") {
+            s = "https://" + s
+        } else {
+            return nil
+        }
+    }
+
+    guard let url = URL(string: s),
+          let scheme = url.scheme?.lowercased(),
+          (scheme == "http" || scheme == "https"),
+          let host = url.host,
+          !host.isEmpty
+    else {
+        return nil
+    }
+    return url
+}
+
 private let dateFmt = makeDateFormatter("yyyy/MM/dd")
 private let timeFmt = makeDateFormatter("HH:mm:ss")
 private let dateTimeFmt = makeDateFormatter("yyyy/MM/dd HH:mm:ss")
@@ -510,8 +548,7 @@ final class TaskStore {
             onSyncStatusChanged?(true, "未送信データなし", 0)
             return
         }
-        let gasUrlStr = config.gasUrl.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: gasUrlStr), !gasUrlStr.isEmpty else {
+        guard let url = normalizeHttpURL(config.gasUrl) else {
             onSyncStatusChanged?(false, "GAS URL未設定（ローカル保存済み）", pending.count)
             return
         }
@@ -596,8 +633,7 @@ final class TaskStore {
     }
 
     func pushTasksAsync(tasks: [String], updatedAt: Double, timeout: TimeInterval = 10) {
-        let gasUrlStr = config.gasUrl.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: gasUrlStr), !gasUrlStr.isEmpty else { return }
+        guard let url = normalizeHttpURL(config.gasUrl) else { return }
 
         let payload = GasTasksPayload(action: "update_tasks", tasks: tasks, tasksUpdatedAt: updatedAt)
         guard let body = try? JSONEncoder().encode(payload) else { return }
@@ -622,8 +658,7 @@ final class TaskStore {
     }
 
     func pullTasksAsync(force: Bool = false, timeout: TimeInterval = 8) {
-        let gasUrlStr = config.gasUrl.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: gasUrlStr), !gasUrlStr.isEmpty else { return }
+        guard let url = normalizeHttpURL(config.gasUrl) else { return }
         let now = Date()
         if !force && now.timeIntervalSince(lastTasksPullDate) < 15.0 { return }
         lastTasksPullDate = now
@@ -644,8 +679,7 @@ final class TaskStore {
 
     func syncBlockingOnQuit(timeout: TimeInterval = 4.0) {
         let pending = pendingRecords()
-        let gasUrlStr = config.gasUrl.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !pending.isEmpty, let url = URL(string: gasUrlStr), !gasUrlStr.isEmpty else { return }
+        guard !pending.isEmpty, let url = normalizeHttpURL(config.gasUrl) else { return }
 
         let payload = GasPostPayload(records: pending)
         let sentIds = Set(pending.map(\.clientId))
@@ -1201,12 +1235,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc private func openSheet() {
-        let urlStr = sheetUrlField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !urlStr.isEmpty, let url = URL(string: urlStr) else {
+        let raw = sheetUrlField.stringValue
+        guard let url = normalizeHttpURL(raw) else {
             showSheetUrlHint()
             return
         }
-        store.captureSheetUrl(urlStr)
+        sheetUrlField.stringValue = url.absoluteString
+        store.captureSheetUrl(url.absoluteString)
         NSWorkspace.shared.open(url)
     }
 
@@ -1215,21 +1250,33 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc private func testConnection() {
-        let urlStr = urlField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: urlStr), !urlStr.isEmpty else {
+        let raw = urlField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else {
             statusLabel.textColor = .systemRed
             statusLabel.stringValue = "URLを入力してからテストしてください。"
             return
         }
+        guard let url = normalizeHttpURL(raw) else {
+            statusLabel.textColor = .systemRed
+            statusLabel.stringValue = "URL形式が正しくありません。https://script.google.com/macros/s/.../exec を入力してください。"
+            return
+        }
+        if urlField.stringValue != url.absoluteString {
+            urlField.stringValue = url.absoluteString
+        }
         statusLabel.textColor = .systemBlue
         statusLabel.stringValue = "接続確認中..."
 
-        URLSession.shared.dataTask(with: URLRequest(url: url, timeoutInterval: 8)) { [weak self] data, response, error in
+        URLSession.shared.dataTask(with: URLRequest(url: url, timeoutInterval: 10)) { [weak self] data, response, error in
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 if let error {
                     self.statusLabel.textColor = .systemRed
-                    self.statusLabel.stringValue = "接続エラー: \(error.localizedDescription)"
+                    if let urlErr = error as? URLError, urlErr.code == .unsupportedURL {
+                        self.statusLabel.stringValue = "未対応のURLです。https:// で始まり /exec で終わる GAS ウェブアプリ URL か確認してください。"
+                    } else {
+                        self.statusLabel.stringValue = "接続エラー: \(error.localizedDescription)"
+                    }
                     return
                 }
                 guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
@@ -1275,9 +1322,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
         let tasksChanged = (tasks != store.config.tasks)
         let nowTs = Date().timeIntervalSince1970 * 1000.0
-        store.config.gasUrl = urlField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        let sheetStr = sheetUrlField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        store.config.sheetUrl = sheetStr.isEmpty ? nil : sheetStr
+        let rawGas = urlField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        store.config.gasUrl = normalizeHttpURL(rawGas)?.absoluteString ?? rawGas
+        let rawSheet = sheetUrlField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        store.config.sheetUrl = rawSheet.isEmpty ? nil : (normalizeHttpURL(rawSheet)?.absoluteString ?? rawSheet)
         store.config.userName = userField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         store.config.tasks = tasks
         if tasksChanged {
