@@ -221,7 +221,11 @@ function setupSheets() {
   }
   ensureLogSheet(ss);
   buildDailySummarySheet();
-  ss.toast('「ログ」シートと「日次集計」シートのセットアップが完了しました。', 'TaskLogs', 5);
+  try {
+    ss.toast('「ログ」シートと「日次集計」シートのセットアップが完了しました。', 'TaskLogs', 5);
+  } catch (_) {
+    Logger.log('「ログ」シートと「日次集計」シートのセットアップが完了しました。');
+  }
 }
 
 /**
