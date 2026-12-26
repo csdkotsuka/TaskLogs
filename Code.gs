@@ -14,6 +14,7 @@ const PROP_TASKS = 'tasklogs_tasks_json';
 const PROP_TASKS_UPDATED_AT = 'tasklogs_tasks_updated_at';
 // スタンドアロンApps Scriptを使う場合のみ、対象スプレッドシートのIDを入力してください（シートに紐付いている場合は空欄のままでOK）
 const SPREADSHEET_ID = '';
+const GAS_CODE_VERSION = '2026-12-26-v2';
 
 const LOG_HEADERS = [
   '日付',
@@ -52,17 +53,23 @@ function onOpen() {
  */
 function doGet() {
   let spreadsheetUrl = '';
+  let spreadsheetError = '';
   try {
     const ss = getTargetSpreadsheet();
     if (ss) spreadsheetUrl = ss.getUrl();
-  } catch (_) {
-    // ignore
+  } catch (err) {
+    spreadsheetError = String(err && err.message ? err.message : err);
   }
+  const hasConstId = Boolean(String(SPREADSHEET_ID || '').trim());
+  const hasPropId = Boolean(String(PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID') || '').trim());
   const shared = getSharedTasks();
   return createJsonResponse({
     status: 'ok',
     message: 'TaskLogs GAS endpoint is active.',
+    version: GAS_CODE_VERSION,
+    spreadsheet_id_set: hasConstId || hasPropId,
     spreadsheet_url: spreadsheetUrl,
+    spreadsheet_error: spreadsheetError,
     tasks: shared.tasks,
     tasks_updated_at: shared.tasks_updated_at,
     timestamp: formatDateTime(new Date()),
